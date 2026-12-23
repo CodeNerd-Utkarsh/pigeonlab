@@ -1,15 +1,18 @@
 import { buildApp } from './app.js';
+import { choosePort, listenWithFallback, readyLine } from './listen.js';
 
-// FR-SRV-1: loopback only. Port fallback and opening the browser come with setup.mjs (#5).
-const HOST = '127.0.0.1';
-const DEFAULT_PORT = 5199;
-
-const port = Number(process.env.PIGEONLAB_PORT ?? DEFAULT_PORT);
-
-const app = await buildApp();
 try {
-  await app.listen({ host: HOST, port });
-  console.log(`PigeonLab is running at http://${HOST}:${port}`);
+  const choice = choosePort();
+  const app = await buildApp();
+  const port = await listenWithFallback(app, choice);
+  if (port !== choice.port) console.log(`Port ${choice.port} is busy; using ${port} instead.`);
+  console.log(readyLine(port));
+
+  const shutdown = () => {
+    void app.close().then(() => process.exit(0));
+  };
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
 } catch (err) {
   console.error(err instanceof Error ? err.message : err);
   process.exit(1);

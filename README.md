@@ -8,7 +8,7 @@ no cloud, no telemetry.
 
 > *Like RFC 1149 ("IP over Avian Carriers"), but your packets actually arrive.*
 
-> **Status: planning.** The spec and delivery plan are written; the stack is being decided. No code yet.
+> **Status: planning.** The spec, delivery plan and [stack decision](docs/adr/0001-stack.md) are written. No code yet.
 
 ## Why PigeonLab
 
@@ -18,7 +18,9 @@ no cloud, no telemetry.
   Secrets live in a separate file that git ignores.
 - **One command to install** on Windows, macOS and Linux.
 
-## Install (planned)
+## Install
+
+> The installers ship to `main` with the first release; until then, use [Run from source](#run-from-source).
 
 macOS / Linux:
 
@@ -32,7 +34,21 @@ Windows (PowerShell):
 irm https://raw.githubusercontent.com/CodeNerd-Utkarsh/pigeonlab/main/scripts/install.ps1 | iex
 ```
 
-Requires **git** and **Node.js LTS**. The script checks for both, then clones, installs, builds and starts PigeonLab.
+Requires **git** and **Node.js 22 or later** (LTS recommended). The script checks for both and stops with a
+download link if either is missing; it never installs them for you. It then clones PigeonLab into `~/pigeonlab`
+(`%USERPROFILE%\pigeonlab` on Windows), installs, builds, starts it and opens your browser. It will not overwrite
+an existing folder.
+
+| Setting (environment variable) | Default |
+| --- | --- |
+| `PIGEONLAB_DIR`: where to install | `~/pigeonlab` |
+| `PIGEONLAB_REF`: branch or tag to install | `main` |
+| `PIGEONLAB_NO_START=1`: install without starting | starts |
+
+For example: `curl -fsSL …/install.sh | PIGEONLAB_DIR=~/tools/pigeonlab bash`.
+
+To update: `node ~/pigeonlab/scripts/setup.mjs update`. To uninstall: `node ~/pigeonlab/scripts/setup.mjs uninstall`
+(removes the folder the installer created; add `--purge` to delete your data too).
 
 ## Run from source
 
@@ -42,8 +58,20 @@ Requires **Node.js 22 or later** (LTS recommended).
 git clone https://github.com/CodeNerd-Utkarsh/pigeonlab.git
 cd pigeonlab
 npm install
-npm start          # builds everything, then serves http://127.0.0.1:5199
+npm start          # builds if needed, serves http://127.0.0.1:5199 and opens your browser
 ```
+
+`npm start` runs `node scripts/setup.mjs start`. The setup script also has:
+
+| Command | What it does |
+| --- | --- |
+| `node scripts/setup.mjs install` | Install dependencies, build, create the data folder, then start |
+| `node scripts/setup.mjs update` | `git pull`, reinstall and rebuild |
+| `node scripts/setup.mjs uninstall` | Remove dependencies and build output; add `--purge` to delete your data too |
+
+Options: `--no-open` (don't open the browser), `--no-start` (install only), `--yes` (skip the uninstall prompt).
+If port 5199 is busy, the next free port is used. Set `PIGEONLAB_PORT` to choose one, and `PIGEONLAB_DATA_DIR`
+to move the data folder (default `~/.pigeonlab`, or `%APPDATA%\PigeonLab` on Windows).
 
 Development:
 
@@ -53,6 +81,7 @@ Development:
 | `npm run dev` | UI dev server with hot reload (proxies `/api` to port 5199) |
 | `npm test` | Unit and integration tests (Vitest) |
 | `npm run typecheck` | TypeScript checks for every package |
+| `npm run lint` / `npm run format` | ESLint; Prettier (formats code, not Markdown) |
 
 Layout: `packages/engine` (request engine, no UI or server dependencies), `apps/server` (Fastify local server),
 `apps/web` (React + Vite UI).
@@ -66,8 +95,8 @@ Layout: `packages/engine` (request engine, no UI or server dependencies), `apps/
 
 ## Docs
 
-- [Spec (`docs/project05.md`)](docs/project05.md): goals, architecture, functional requirements, on-disk format, security
-- [Delivery plan (`docs/plan.md`)](docs/plan.md): milestones M0–M4 and the task list
+- [Spec (`docs/spec.md`)](docs/spec.md): goals, architecture, functional requirements, on-disk format, security
+- [Delivery plan (`docs/delivery-plan.md`)](docs/delivery-plan.md): milestones M0–M4 and the task list
 
 ## License
 

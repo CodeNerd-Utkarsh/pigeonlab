@@ -1,0 +1,42 @@
+.splitter {
+  position: relative;
+  flex: none;
+  background: var(--color-border);
+  touch-action: none;
+  outline: none;
+  transition: background var(--motion-fast);
+}
+
+/* A wider invisible hit area than the 1 px line. */
+.splitter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.vertical {
+  width: 1px;
+  cursor: col-resize;
+}
+.vertical::after {
+  left: -4px;
+  right: -4px;
+}
+
+.horizontal {
+  height: 1px;
+  cursor: row-resize;
+}
+.horizontal::after {
+  top: -4px;
+  bottom: -4px;
+}
+
+.splitter:hover,
+.splitter:focus-visible {
+  background: var(--color-accent);
+}
+
+.splitter:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-focus);
+}

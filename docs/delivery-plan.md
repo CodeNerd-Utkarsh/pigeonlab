@@ -3,21 +3,24 @@
 | | |
 | --- | --- |
 | **Version** | 0.1 · 2026-12-23 (draft) |
-| **Spec** | [`project05.md`](project05.md) (requirement IDs referenced below) |
+| **Spec** | [`spec.md`](spec.md) (requirement IDs referenced below) |
 | **Tracking** | [Issues](https://github.com/CodeNerd-Utkarsh/pigeonlab/issues) (task N = issue #N) · [Milestones](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestones) · [Project board](https://github.com/users/CodeNerd-Utkarsh/projects/7) · [Planning discussion](https://github.com/CodeNerd-Utkarsh/pigeonlab/discussions/30) |
 
 This is a living document: update it in the same PR as any change to scope or order.
-Only Node.js is decided; tasks are written so they don't depend on the UI or server framework.
+The stack is decided in [ADR 0001](adr/0001-stack.md): TypeScript, npm workspaces, Fastify, React + Vite, Vitest, Playwright.
 
 ## 1. Milestones (v1)
 
-| Milestone | Goal (exit criteria) | Status |
-| --- | --- | --- |
-| **M0 · Foundations** | Stack chosen; skeleton runs; CI matrix (Win/macOS/Linux) green; one-command install works on all three | Not started |
-| **M1 · Send a request** | Build any HTTP request, send through the local server, see the full response with timings; history; server hardened | Not started |
-| **M2 · Organize** | Workspaces on disk; collections and folders; environments, variables and secrets | Not started |
-| **M3 · Interop** | cURL import and export; code snippets; collection bundles | Not started |
-| **M4 · Polish + v1.0** | Command palette, shortcuts, themes, accessibility, sample workspace, docs; v1.0 release | Not started |
+Progress is tracked on GitHub, not in this file: each milestone links to its issues, and the
+[project board](https://github.com/users/CodeNerd-Utkarsh/projects/7) shows what is in progress.
+
+| Milestone | Goal (exit criteria) |
+| --- | --- |
+| [**M0 · Foundations**](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestone/1) | Stack chosen; skeleton runs; CI green; one-command install works on Windows, macOS and Linux |
+| [**M1 · Send a request**](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestone/2) | Build any HTTP request, send through the local server, see the full response with timings; history; server hardened |
+| [**M2 · Organize**](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestone/3) | Workspaces on disk; collections and folders; environments, variables and secrets |
+| [**M3 · Interop**](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestone/4) | cURL import and export; code snippets; collection bundles |
+| [**M4 · Polish + v1.0**](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestone/5) | Command palette, shortcuts, themes, accessibility, sample workspace, docs; v1.0 release |
 
 v2 milestones (scripts and tests, OpenAPI import, collection runner) are planned after v1.0.
 
@@ -27,9 +30,9 @@ v2 milestones (scripts and tests, OpenAPI import, collection runner) are planned
 1. Decide and record the stack (ADR `docs/adr/0001-stack.md`). *Spec §10*
 2. Repo skeleton: `packages/engine`, `apps/server`, `apps/web`; `npm start`. *Spec §4, FR-INS-6*
 3. Design tokens, logo and app shell layout. *FR-UI-1, FR-UI-2, FR-UI-5, NFR-UI*
-4. CI matrix: lint, typecheck, tests on Windows, macOS and Linux. *NFR-OS, NFR-TEST*
+4. CI: install, test and build on every PR (Linux); lint, typecheck and smoke test in `npm run ci:local`. *NFR-OS, NFR-TEST*
 5. `setup.mjs`: install, build, start, update, uninstall; port fallback; open browser. *FR-INS-3..5*
-6. Bootstrap scripts `install.sh` + `install.ps1`, with prerequisite checks; CI job runs a real install on all three OSes. *FR-INS-1, FR-INS-2, NFR-OS*
+6. Bootstrap scripts `install.sh` + `install.ps1`, with prerequisite checks; real install tested by `npm run ci:local` and by hand on Windows. *FR-INS-1, FR-INS-2, NFR-OS*
 
 ### M1 · Send a request
 7. Engine: build and send requests (all methods, headers, query params). *FR-REQ-1..3*
@@ -75,6 +78,12 @@ feature, not later.
 
 ## 4. Working agreement
 
-- One issue per branch (`<area>/<issue>-<slug>`), squash-merged with the GitHub noreply email.
-- Each PR names the FR IDs it covers; the board moves Todo → In progress → Done.
+- One issue per branch, branched from `develop` and squash-merged with the GitHub noreply email. Issues, branches,
+  commits and PR titles follow the [naming conventions](../CONTRIBUTING.md#naming) (Conventional Commits).
+- **Every PR targets `develop`** and merges only after `npm run ci:local` passes locally and CI (install, tests,
+  build) passes. Releases go from `develop` to `main`. Details in
+  [`CONTRIBUTING.md`](../CONTRIBUTING.md).
+- Each PR names the FR IDs it covers and is added to the board. An issue moves to **In Progress** when its branch
+  is created; it moves to **Done** automatically when its PR merges.
+- Work without an issue gets one first, so the board shows everything.
 - Slow pace: finish one issue, review it together, then start the next.

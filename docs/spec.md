@@ -1,6 +1,6 @@
 # PigeonLab: a self-hosted API client that runs on your machine
 
-> Started 2026-12-23. Spec version 0.1 (draft). The UI and server frameworks are still open (see §10). Node.js is decided as the runtime.
+> Started 2026-12-23. Spec version 0.2 (draft). Stack decided in [ADR 0001](adr/0001-stack.md): TypeScript, npm workspaces, Fastify, React + Vite.
 
 ## 1. Problem
 
@@ -60,7 +60,7 @@ Browser (UI)  ──HTTP + session token──▶  PigeonLab local server (127.0
 
 ## 5. Functional requirements
 
-IDs are referenced from `plan.md` and from GitHub issues.
+IDs are referenced from `delivery-plan.md` and from GitHub issues.
 
 ### FR-INS: Install and run (all operating systems)
 
@@ -68,7 +68,7 @@ IDs are referenced from `plan.md` and from GitHub issues.
 - **FR-INS-2** If a prerequisite is missing, the script stops with a clear message and an OS-specific install link. It never installs Node silently.
 - **FR-INS-3** `setup.mjs` is cross-platform and does everything after the bootstrap: install dependencies, build, create the data folder, then start.
 - **FR-INS-4** Commands: `start` (run and open the browser), `update` (pull, reinstall, rebuild), `uninstall` (remove the app, and keep the user's data unless asked).
-- **FR-INS-5** Port: a fixed default (proposed `5199`), falling back to the next free port. The URL is printed, and the default browser opens on every OS.
+- **FR-INS-5** Port: a fixed default (`5199`), falling back to the next free port. The URL is printed, and the default browser opens on every OS.
 - **FR-INS-6** A manual path is documented too: `git clone` → `npm install` → `npm start`.
 
 ### FR-REQ: Request builder
@@ -165,7 +165,7 @@ my-workspace/
 
 ## 7. Non-functional requirements
 
-- **NFR-OS** Works on the latest Windows 11, macOS and Ubuntu LTS. CI runs tests **and a real install** on `windows-latest`, `macos-latest` and `ubuntu-latest` for every PR.
+- **NFR-OS** Works on the latest Windows 11, macOS and Ubuntu LTS. CI runs `npm ci`, the tests and the build on `ubuntu-latest` for every PR. Lint, typecheck, a smoke test and a real install run locally before every PR (`npm run ci:local`). Windows and macOS are checked by hand before a release.
 - **NFR-PERF** The UI stays responsive with 10 MB responses and 1,000 saved requests. Opening the app takes under 2 s after the first build.
 - **NFR-UI** A consistent design system (type scale, spacing, colour tokens); WCAG 2.1 AA contrast; usable from 1024 px wide upward.
 - **NFR-A11Y** Full keyboard navigation; screen-reader labels; respects `prefers-reduced-motion`.
@@ -184,8 +184,9 @@ my-workspace/
 - **Security of a local server** (FR-SRV-2). Mitigation: Origin and Host checks, a token, and tests.
 - **Scope creep** towards a full commercial suite. Mitigation: the v1 list in §3 is fixed; everything else goes in v2+.
 
-## 10. Open questions
+## 10. Decisions (formerly open questions)
 
-1. **UI and server frameworks:** to be decided (issue #1).
-2. **Default port:** is `5199` fine?
-3. **Default workspace:** create a "My Workspace" with a sample collection on first run (a public echo API, for example)?
+1. **UI and server frameworks:** decided in [ADR 0001](adr/0001-stack.md) (issue #1).
+2. **Default port:** `5199`, falling back to the next free port.
+3. **Default workspace:** on first run, create "My Workspace" with a sample collection. Its requests target a
+   built-in echo endpoint on the local server, so the sample works offline and nothing leaves the machine.
