@@ -7,7 +7,7 @@
 | **Tracking** | [Issues](https://github.com/CodeNerd-Utkarsh/pigeonlab/issues) (task N = issue #N) · [Milestones](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestones) · [Project board](https://github.com/users/CodeNerd-Utkarsh/projects/7) · [Planning discussion](https://github.com/CodeNerd-Utkarsh/pigeonlab/discussions/30) |
 
 This is a living document: update it in the same PR as any change to scope or order.
-Only Node.js is decided; tasks are written so they don't depend on the UI or server framework.
+The stack is decided in [ADR 0001](adr/0001-stack.md): TypeScript, npm workspaces, Fastify, React + Vite, Vitest, Playwright.
 
 ## 1. Milestones (v1)
 

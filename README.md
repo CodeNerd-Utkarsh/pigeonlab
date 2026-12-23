@@ -8,7 +8,7 @@ no cloud, no telemetry.
 
 > *Like RFC 1149 ("IP over Avian Carriers"), but your packets actually arrive.*
 
-> **Status: planning.** The spec and delivery plan are written; the stack is being decided. No code yet.
+> **Status: planning.** The spec, delivery plan and [stack decision](docs/adr/0001-stack.md) are written. No code yet.
 
 ## Why PigeonLab
 
