@@ -9,9 +9,9 @@ feature branch ──PR──▶ develop ──PR (release)──▶ main
 ```
 
 - **`develop`** is the integration branch and the repo's default. **Every PR targets `develop`.**
-- **`main`** holds released code. It only accepts PRs **from `develop`**; CI fails any other source branch.
-- Neither branch accepts direct pushes, and both require the **`ci`** check to pass. These rules apply to
-  maintainers too.
+- **`main`** holds released code. Release PRs into `main` come **from `develop`** (a convention, not enforced by CI).
+- Neither branch accepts direct pushes. Both require CI to pass: **`test (ubuntu-latest)`** and
+  **`test (windows-latest)`**. These rules apply to maintainers too.
 - PRs into `develop` must be up to date with it and are **squash-merged**. Release PRs into `main` use a
   **merge commit**, so `develop` and `main` keep a shared history.
 
@@ -21,9 +21,9 @@ feature branch ──PR──▶ develop ──PR (release)──▶ main
 2. Branch from `develop`, named as in [Naming](#naming), for example `feat/7-send-request`.
 3. Run **`npm run ci:local`** and fix anything it reports. It runs the same steps as CI, in the same order.
    Only then open a PR into `develop`. Name the issue (`Closes #7`) and the spec requirement IDs it covers.
-4. Wait for **CI** to go green: lint and formatting, then typecheck, tests, build and a smoke test on Windows,
-   macOS and Linux. For now the macOS job is shown but not required, because GitHub's macOS runners often drop
-   queued jobs ([#44](https://github.com/CodeNerd-Utkarsh/pigeonlab/issues/44)); Linux and Windows must pass.
+4. Wait for **CI** to go green. It runs lint and formatting (on Linux), then typecheck, tests, build and a smoke
+   test on Linux, Windows and macOS. For now macOS is shown but not required, because GitHub's macOS runners often
+   drop queued jobs ([#44](https://github.com/CodeNerd-Utkarsh/pigeonlab/issues/44)).
 5. Squash-merge. The branch is deleted automatically.
 
 ## Naming

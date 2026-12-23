@@ -80,8 +80,9 @@ feature, not later.
 
 - One issue per branch, branched from `develop` and squash-merged with the GitHub noreply email. Issues, branches,
   commits and PR titles follow the [naming conventions](../CONTRIBUTING.md#naming) (Conventional Commits).
-- **Every PR targets `develop`** and merges only after CI (typecheck, tests, build, smoke test on Windows, macOS
-  and Linux) passes. `main` receives releases from `develop` only. Details in [`CONTRIBUTING.md`](../CONTRIBUTING.md).
+- **Every PR targets `develop`** and merges only after CI (lint, typecheck, tests, build and smoke test) passes on
+  Linux and Windows, and after `npm run ci:local` passes locally. Releases go from `develop` to `main`. Details in
+  [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 - Each PR names the FR IDs it covers and is added to the board. An issue moves to **In Progress** when its branch
   is created; it moves to **Done** automatically when its PR merges.
 - Work without an issue gets one first, so the board shows everything.

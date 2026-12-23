@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Runs the CI workflow's steps on this machine, in the same order, stopping at the first failure.
 // Run it before opening a PR: `npm run ci:local`. Keep it in step with .github/workflows/ci.yml.
+// It also runs actionlint on the workflow files, which CI itself does not.
 //
 // Options:
 //   --skip-install   skip `npm ci` (faster when dependencies are already installed)
