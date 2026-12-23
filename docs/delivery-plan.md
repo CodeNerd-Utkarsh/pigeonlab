@@ -3,11 +3,11 @@
 | | |
 | --- | --- |
 | **Version** | 0.1 · 2026-12-23 (draft) |
-| **Spec** | [`project05.md`](project05.md) (requirement IDs referenced below) |
+| **Spec** | [`spec.md`](spec.md) (requirement IDs referenced below) |
 | **Tracking** | [Issues](https://github.com/CodeNerd-Utkarsh/pigeonlab/issues) (task N = issue #N) · [Milestones](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestones) · [Project board](https://github.com/users/CodeNerd-Utkarsh/projects/7) · [Planning discussion](https://github.com/CodeNerd-Utkarsh/pigeonlab/discussions/30) |
 
 This is a living document: update it in the same PR as any change to scope or order.
-Only Node.js is decided; tasks are written so they don't depend on the UI or server framework.
+The stack is decided in [ADR 0001](adr/0001-stack.md): TypeScript, npm workspaces, Fastify, React + Vite, Vitest, Playwright.
 
 ## 1. Milestones (v1)
 
@@ -75,6 +75,8 @@ feature, not later.
 
 ## 4. Working agreement
 
-- One issue per branch (`<area>/<issue>-<slug>`), squash-merged with the GitHub noreply email.
+- One issue per branch (`<area>/<issue>-<slug>`), branched from `develop`, squash-merged with the GitHub noreply email.
+- **Every PR targets `develop`** and merges only after CI (typecheck, tests, build, smoke test on Windows, macOS
+  and Linux) passes. `main` receives releases from `develop` only. Details in [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 - Each PR names the FR IDs it covers; the board moves Todo → In progress → Done.
 - Slow pace: finish one issue, review it together, then start the next.

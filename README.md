@@ -8,7 +8,7 @@ no cloud, no telemetry.
 
 > *Like RFC 1149 ("IP over Avian Carriers"), but your packets actually arrive.*
 
-> **Status: planning.** The spec and delivery plan are written; the stack is being decided. No code yet.
+> **Status: planning.** The spec, delivery plan and [stack decision](docs/adr/0001-stack.md) are written. No code yet.
 
 ## Why PigeonLab
 
@@ -66,8 +66,8 @@ Layout: `packages/engine` (request engine, no UI or server dependencies), `apps/
 
 ## Docs
 
-- [Spec (`docs/project05.md`)](docs/project05.md): goals, architecture, functional requirements, on-disk format, security
-- [Delivery plan (`docs/plan.md`)](docs/plan.md): milestones M0–M4 and the task list
+- [Spec (`docs/spec.md`)](docs/spec.md): goals, architecture, functional requirements, on-disk format, security
+- [Delivery plan (`docs/delivery-plan.md`)](docs/delivery-plan.md): milestones M0–M4 and the task list
 
 ## License
 
