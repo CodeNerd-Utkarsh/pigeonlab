@@ -2,8 +2,10 @@
  * PigeonLab request engine.
  *
  * This package must not depend on any UI or server code, so a future desktop app can reuse it
- * (spec §4, ADR 0001). Request sending lands in M1 (#7–#10).
+ * (spec §4, ADR 0001).
  */
+import { sendRequest as send, type EngineResponse, type SendOptions } from './send.js';
+import type { RequestSpec } from './request.js';
 
 export const ENGINE_VERSION = '0.0.0';
 
@@ -11,3 +13,24 @@ export const ENGINE_VERSION = '0.0.0';
 export function defaultUserAgent(version: string = ENGINE_VERSION): string {
   return `PigeonLab/${version}`;
 }
+
+/** Sends a request (FR-REQ-1..3). The `User-Agent` defaults to `PigeonLab/<version>`. */
+export async function sendRequest(
+  spec: RequestSpec,
+  options: Partial<SendOptions> = {},
+): Promise<EngineResponse> {
+  return await send(spec, { userAgent: options.userAgent ?? defaultUserAgent() });
+}
+
+export { EngineError, type EngineErrorCode } from './errors.js';
+export {
+  STANDARD_METHODS,
+  buildHeaders,
+  buildUrl,
+  normalizeMethod,
+  prepareRequest,
+  type KeyValue,
+  type PreparedRequest,
+  type RequestSpec,
+} from './request.js';
+export type { EngineResponse, SendOptions } from './send.js';
