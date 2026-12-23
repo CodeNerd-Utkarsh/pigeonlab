@@ -75,6 +75,8 @@ feature, not later.
 
 ## 4. Working agreement
 
-- One issue per branch (`<area>/<issue>-<slug>`), squash-merged with the GitHub noreply email.
+- One issue per branch (`<area>/<issue>-<slug>`), branched from `develop`, squash-merged with the GitHub noreply email.
+- **Every PR targets `develop`** and merges only after CI (typecheck, tests, build, smoke test on Windows, macOS
+  and Linux) passes. `main` receives releases from `develop` only. Details in [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 - Each PR names the FR IDs it covers; the board moves Todo → In progress → Done.
 - Slow pace: finish one issue, review it together, then start the next.
