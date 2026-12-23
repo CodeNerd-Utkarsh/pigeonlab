@@ -72,8 +72,6 @@ jobs:
     env:
       PIGEONLAB_REPO: ${{ github.workspace }}
       PIGEONLAB_REF: ci-install
-      PIGEONLAB_DIR: ${{ runner.temp }}/pigeonlab
-      PIGEONLAB_DATA_DIR: ${{ runner.temp }}/pigeonlab-data
       PIGEONLAB_NO_START: '1'
     steps:
       - uses: actions/checkout@v7
@@ -83,6 +81,12 @@ jobs:
       - name: Make this commit cloneable as a branch
         shell: bash
         run: git branch ci-install HEAD
+      # The runner context is not available in job-level env, so set these paths here.
+      - name: Choose install and data folders
+        shell: bash
+        run: |
+          echo "PIGEONLAB_DIR=$RUNNER_TEMP/pigeonlab" >> "$GITHUB_ENV"
+          echo "PIGEONLAB_DATA_DIR=$RUNNER_TEMP/pigeonlab-data" >> "$GITHUB_ENV"
 
       - name: Install (as curl | bash)
         if: runner.os != 'Windows'
