@@ -165,7 +165,7 @@ my-workspace/
 
 ## 7. Non-functional requirements
 
-- **NFR-OS** Works on the latest Windows 11, macOS and Ubuntu LTS. CI runs tests **and a real install** on `windows-latest`, `macos-latest` and `ubuntu-latest` for every PR.
+- **NFR-OS** Works on the latest Windows 11, macOS and Ubuntu LTS. CI runs `npm ci`, the tests and the build on `ubuntu-latest` for every PR. Lint, typecheck, a smoke test and a real install run locally before every PR (`npm run ci:local`). Windows and macOS are checked by hand before a release.
 - **NFR-PERF** The UI stays responsive with 10 MB responses and 1,000 saved requests. Opening the app takes under 2 s after the first build.
 - **NFR-UI** A consistent design system (type scale, spacing, colour tokens); WCAG 2.1 AA contrast; usable from 1024 px wide upward.
 - **NFR-A11Y** Full keyboard navigation; screen-reader labels; respects `prefers-reduced-motion`.
