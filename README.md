@@ -18,7 +18,9 @@ no cloud, no telemetry.
   Secrets live in a separate file that git ignores.
 - **One command to install** on Windows, macOS and Linux.
 
-## Install (planned)
+## Install
+
+> The installers ship to `main` with the first release; until then, use [Run from source](#run-from-source).
 
 macOS / Linux:
 
@@ -32,7 +34,21 @@ Windows (PowerShell):
 irm https://raw.githubusercontent.com/CodeNerd-Utkarsh/pigeonlab/main/scripts/install.ps1 | iex
 ```
 
-Requires **git** and **Node.js LTS**. The script checks for both, then clones, installs, builds and starts PigeonLab.
+Requires **git** and **Node.js 22 or later** (LTS recommended). The script checks for both and stops with a
+download link if either is missing; it never installs them for you. It then clones PigeonLab into `~/pigeonlab`
+(`%USERPROFILE%\pigeonlab` on Windows), installs, builds, starts it and opens your browser. It will not overwrite
+an existing folder.
+
+| Setting (environment variable) | Default |
+| --- | --- |
+| `PIGEONLAB_DIR`: where to install | `~/pigeonlab` |
+| `PIGEONLAB_REF`: branch or tag to install | `main` |
+| `PIGEONLAB_NO_START=1`: install without starting | starts |
+
+For example: `curl -fsSL …/install.sh | PIGEONLAB_DIR=~/tools/pigeonlab bash`.
+
+To update: `node ~/pigeonlab/scripts/setup.mjs update`. To uninstall: `node ~/pigeonlab/scripts/setup.mjs uninstall`
+(removes the folder the installer created; add `--purge` to delete your data too).
 
 ## Run from source
 
