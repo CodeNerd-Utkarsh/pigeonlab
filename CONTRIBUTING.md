@@ -21,7 +21,8 @@ feature branch ──PR──▶ develop ──PR (release)──▶ main
 2. Branch from `develop`, named as in [Naming](#naming), for example `feat/7-send-request`.
 3. Open a PR into `develop`. Name the issue (`Closes #7`) and the spec requirement IDs it covers.
 4. Wait for **CI** to go green: lint and formatting, then typecheck, tests, build and a smoke test on Windows,
-   macOS and Linux.
+   macOS and Linux. For now the macOS job is shown but not required, because GitHub's macOS runners often drop
+   queued jobs ([#44](https://github.com/CodeNerd-Utkarsh/pigeonlab/issues/44)); Linux and Windows must pass.
 5. Squash-merge. The branch is deleted automatically.
 
 ## Naming
