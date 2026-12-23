@@ -43,8 +43,8 @@ Requires **git** and **Node.js LTS**. The script checks for both, then clones, i
 
 ## Docs
 
-- [Spec (`docs/project05.md`)](docs/project05.md): goals, architecture, functional requirements, on-disk format, security
-- [Delivery plan (`docs/plan.md`)](docs/plan.md): milestones M0–M4 and the task list
+- [Spec (`docs/spec.md`)](docs/spec.md): goals, architecture, functional requirements, on-disk format, security
+- [Delivery plan (`docs/delivery-plan.md`)](docs/delivery-plan.md): milestones M0–M4 and the task list
 
 ## License
 

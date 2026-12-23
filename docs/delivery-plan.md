@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | **Version** | 0.1 · 2026-12-23 (draft) |
-| **Spec** | [`project05.md`](project05.md) (requirement IDs referenced below) |
+| **Spec** | [`spec.md`](spec.md) (requirement IDs referenced below) |
 | **Tracking** | [Issues](https://github.com/CodeNerd-Utkarsh/pigeonlab/issues) (task N = issue #N) · [Milestones](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestones) · [Project board](https://github.com/users/CodeNerd-Utkarsh/projects/7) · [Planning discussion](https://github.com/CodeNerd-Utkarsh/pigeonlab/discussions/30) |
 
 This is a living document: update it in the same PR as any change to scope or order.

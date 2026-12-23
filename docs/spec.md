@@ -60,7 +60,7 @@ Browser (UI)  ──HTTP + session token──▶  PigeonLab local server (127.0
 
 ## 5. Functional requirements
 
-IDs are referenced from `plan.md` and from GitHub issues.
+IDs are referenced from `delivery-plan.md` and from GitHub issues.
 
 ### FR-INS: Install and run (all operating systems)
 

@@ -8,7 +8,7 @@
 
 ## Context
 
-The spec ([`project05.md`](../project05.md)) fixes Node.js as the runtime and leaves the UI and server frameworks
+The spec ([`spec.md`](../spec.md)) fixes Node.js as the runtime and leaves the UI and server frameworks
 open (§10). The choice is shaped by these constraints:
 
 - **Only git + Node.js LTS are required** (FR-INS-1). The installer must not need anything else.
