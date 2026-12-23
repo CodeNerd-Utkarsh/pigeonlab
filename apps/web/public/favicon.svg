@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    .body { fill: #0a7468 } .wing { fill: #ffffff; opacity: .35 } .sheen { stroke: #6a4bc4 } .eye { fill: #ffffff }
+    @media (prefers-color-scheme: dark) {
+      .body { fill: #3cc6b6 } .wing { fill: #03201c } .sheen { stroke: #a890ff } .eye { fill: #151920 }
+    }
+  </style>
+  <path class="body" d="M3 23 L8 20 C9 14 14 12 18 13 C18 9 20 6 23.5 6 C27 6 29 8.5 28.8 11 L31 12.2 L28.5 13 C28 17 26 21 21 24 C17 26.5 11 26.5 8 24.5 Z"/>
+  <path class="wing" d="M10.5 18.5 C13.5 16 18.5 16 21 19.5 C18 21.5 13.5 21.5 10.5 18.5 Z"/>
+  <path class="sheen" d="M19.4 13.6 C21.6 15.6 25.4 15.6 27.7 13.4" fill="none" stroke-width="2.2" stroke-linecap="round"/>
+  <circle class="eye" cx="25" cy="9.8" r="1.15"/>
+</svg>
