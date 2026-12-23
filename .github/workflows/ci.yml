@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [develop, main]
   push:
-    branches: [main]
+    branches: [develop, main]
   workflow_dispatch:
 
 permissions:
@@ -41,16 +41,33 @@ jobs:
       - name: Smoke test the built app
         run: node scripts/ci-smoke.mjs
 
+  # main only accepts PRs from develop (see CONTRIBUTING.md).
+  source-branch:
+    name: source-branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only develop may be merged into main
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+        run: |
+          if [ "$BASE" = "main" ] && [ "$HEAD" != "develop" ]; then
+            echo "::error::PRs into main must come from develop (got '$HEAD'). Open this PR against develop instead."
+            exit 1
+          fi
+          echo "OK: $HEAD -> ${BASE:-push}"
+
   # Single required status check for branch protection: passes only if every matrix job passed.
   ci:
     name: ci
     if: always()
-    needs: build-test
+    needs: [build-test, source-branch]
     runs-on: ubuntu-latest
     steps:
-      - name: Check matrix result
+      - name: Check results
+        env:
+          BUILD_TEST: ${{ needs.build-test.result }}
+          SOURCE_BRANCH: ${{ needs.source-branch.result }}
         run: |
-          if [ "${{ needs.build-test.result }}" != "success" ]; then
-            echo "build-test result: ${{ needs.build-test.result }}"
-            exit 1
-          fi
+          echo "build-test: $BUILD_TEST, source-branch: $SOURCE_BRANCH"
+          [ "$BUILD_TEST" = "success" ] && [ "$SOURCE_BRANCH" = "success" ]
