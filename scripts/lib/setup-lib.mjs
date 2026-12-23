@@ -1,5 +1,5 @@
 // Pure helpers for setup.mjs. No dependencies: this runs before `npm install`.
-import { isAbsolute, join, parse, resolve } from 'node:path';
+import { isAbsolute, parse, posix, resolve, win32 } from 'node:path';
 
 export const MIN_NODE_MAJOR = 22;
 export const INSTALL_MARKER = '.pigeonlab-install';
@@ -36,8 +36,10 @@ export function nodeVersionOk(version, min = MIN_NODE_MAJOR) {
 /** The user data folder (spec §6): history and settings live here, never in a workspace. */
 export function dataDir({ platform, env, home }) {
   if (env.PIGEONLAB_DATA_DIR) return resolve(env.PIGEONLAB_DATA_DIR);
-  if (platform === 'win32') return join(env.APPDATA || join(home, 'AppData', 'Roaming'), 'PigeonLab');
-  return join(home, '.pigeonlab');
+  // Use the target platform's path rules, not the host's, so the result is right for `platform`.
+  if (platform === 'win32')
+    return win32.join(env.APPDATA || win32.join(home, 'AppData', 'Roaming'), 'PigeonLab');
+  return posix.join(home, '.pigeonlab');
 }
 
 /** Finds the URL in the server's ready line (`PigeonLab is running at http://…`). */

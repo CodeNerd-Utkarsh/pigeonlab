@@ -46,12 +46,16 @@ describe('dataDir', () => {
   });
 
   it('uses %APPDATA%\\PigeonLab on Windows', () => {
-    const dir = dataDir({
-      platform: 'win32',
-      env: { APPDATA: 'C:\\Users\\ada\\AppData\\Roaming' },
-      home: '',
-    });
-    expect(dir.replaceAll('\\', '/')).toMatch(/AppData\/Roaming\/PigeonLab$/);
+    const env = { APPDATA: 'C:\\Users\\ada\\AppData\\Roaming' };
+    expect(dataDir({ platform: 'win32', env, home: 'C:\\Users\\ada' })).toBe(
+      'C:\\Users\\ada\\AppData\\Roaming\\PigeonLab',
+    );
+  });
+
+  it('falls back to the home folder on Windows when APPDATA is missing', () => {
+    expect(dataDir({ platform: 'win32', env: {}, home: 'C:\\Users\\ada' })).toBe(
+      'C:\\Users\\ada\\AppData\\Roaming\\PigeonLab',
+    );
   });
 
   it('honours PIGEONLAB_DATA_DIR', () => {
