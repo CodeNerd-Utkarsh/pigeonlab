@@ -18,13 +18,16 @@ feature branch ──PR──▶ develop ──PR (release)──▶ main
 1. Pick an issue from the [project board](https://github.com/users/CodeNerd-Utkarsh/projects/7).
 2. Branch from `develop`: `<area>/<issue>-<slug>`, for example `engine/7-send-request`.
 3. Open a PR into `develop`. Name the issue (`Closes #7`) and the spec requirement IDs it covers.
-4. Wait for **CI** to go green: typecheck, tests, build and a smoke test on Windows, macOS and Linux.
+4. Wait for **CI** to go green: lint and formatting, then typecheck, tests, build and a smoke test on Windows,
+   macOS and Linux.
 5. Squash-merge. The branch is deleted automatically.
 
 ## Local checks
 
 ```bash
 npm install
+npm run lint
+npm run format:check   # npm run format to fix
 npm run typecheck
 npm test
 npm run build
