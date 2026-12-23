@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Runs the CI workflow's steps on this machine, in the same order, stopping at the first failure.
-// Run it before opening a PR: `npm run ci:local`. Keep it in step with .github/workflows/ci.yml.
-// It also runs actionlint on the workflow files, which CI itself does not.
+// Runs every check on this machine before a PR, stopping at the first failure: everything CI runs
+// (npm ci, tests, build) plus the checks CI leaves to this script (actionlint, lint, formatting,
+// shellcheck, typecheck, smoke test and a real install). Run it with `npm run ci:local`.
 //
 // Options:
 //   --skip-install   skip `npm ci` (faster when dependencies are already installed)
@@ -86,7 +86,7 @@ step('smoke test', () => exec(process.execPath, ['scripts/ci-smoke.mjs']));
 if (!existsSync(join(ROOT, 'scripts/install.sh'))) {
   skip('install from this commit', 'no scripts/install.sh on this branch');
 } else if (IS_WINDOWS) {
-  skip('install from this commit', 'install.sh is for macOS and Linux; install.ps1 runs in CI');
+  skip('install from this commit', 'install.sh is for macOS and Linux; test install.ps1 by hand');
 } else {
   const branch = spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
     cwd: ROOT,
@@ -135,4 +135,4 @@ if (!existsSync(join(ROOT, 'scripts/install.sh'))) {
 }
 
 summary();
-console.log('\n✔ All local CI steps passed. Windows-only steps still run in CI.');
+console.log('\n✔ All local checks passed.');
