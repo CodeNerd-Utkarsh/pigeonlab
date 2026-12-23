@@ -12,7 +12,8 @@ The spec ([`spec.md`](../spec.md)) fixes Node.js as the runtime and leaves the U
 open (§10). The choice is shaped by these constraints:
 
 - **Only git + Node.js LTS are required** (FR-INS-1). The installer must not need anything else.
-- **Windows, macOS and Linux** are equal targets, and CI runs a real install on all three (NFR-OS).
+- **Windows, macOS and Linux** are equal targets for users (NFR-OS). CI itself runs on Linux; see NFR-OS for how the
+  other OSes are checked.
 - **`packages/engine` has no UI or server dependencies**, so a future desktop app can reuse it (§4).
 - **Exact timing phases:** DNS, TCP connect, TLS handshake, time to first byte, download (FR-RES-2), plus full
   control of redirects, TLS verification, proxy and custom CA (FR-REQ-6).
@@ -54,7 +55,7 @@ Also decided in the same discussion (spec §10, questions 2 and 3):
   copes with large bodies.
 - **CSS custom properties + CSS Modules**: tokens drive light and dark themes (FR-UI-2) with no runtime cost and
   no extra build tooling beyond what Vite already supports.
-- **Vitest + Playwright**: one test runner across all packages; Playwright runs headless on all three CI OSes.
+- **Vitest + Playwright**: one test runner across all packages; Playwright runs headless in CI.
 
 ## Consequences
 
