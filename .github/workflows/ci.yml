@@ -18,7 +18,9 @@ jobs:
   build-test:
     name: build-test (${{ matrix.os }}, node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # Generous on purpose: in practice this also counts time spent waiting for a runner, and macOS
+    # runners can take 15+ minutes to pick up a job. The job itself takes about 2 minutes.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -41,11 +43,28 @@ jobs:
       - name: Smoke test the built app
         run: node scripts/ci-smoke.mjs
 
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - name: Shellcheck the installer
+        run: shellcheck scripts/install.sh
+
   # Runs the one-line installers the way users do (curl | bash, irm | iex), against this commit.
   install:
     name: install (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # Generous on purpose: macOS runners can take a while to pick up a job (see #44).
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -119,14 +138,15 @@ jobs:
   ci:
     name: ci
     if: always()
-    needs: [build-test, install, source-branch]
+    needs: [lint, build-test, install, source-branch]
     runs-on: ubuntu-latest
     steps:
       - name: Check results
         env:
+          LINT: ${{ needs.lint.result }}
           BUILD_TEST: ${{ needs.build-test.result }}
           INSTALL: ${{ needs.install.result }}
           SOURCE_BRANCH: ${{ needs.source-branch.result }}
         run: |
-          echo "build-test: $BUILD_TEST, install: $INSTALL, source-branch: $SOURCE_BRANCH"
-          [ "$BUILD_TEST" = "success" ] && [ "$INSTALL" = "success" ] && [ "$SOURCE_BRANCH" = "success" ]
+          echo "lint: $LINT, build-test: $BUILD_TEST, install: $INSTALL, source-branch: $SOURCE_BRANCH"
+          [ "$LINT" = "success" ] && [ "$BUILD_TEST" = "success" ] && [ "$INSTALL" = "success" ] && [ "$SOURCE_BRANCH" = "success" ]

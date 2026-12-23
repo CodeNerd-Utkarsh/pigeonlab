@@ -78,7 +78,8 @@ feature, not later.
 
 ## 4. Working agreement
 
-- One issue per branch (`<area>/<issue>-<slug>`), branched from `develop`, squash-merged with the GitHub noreply email.
+- One issue per branch, branched from `develop` and squash-merged with the GitHub noreply email. Issues, branches,
+  commits and PR titles follow the [naming conventions](../CONTRIBUTING.md#naming) (Conventional Commits).
 - **Every PR targets `develop`** and merges only after CI (typecheck, tests, build, smoke test on Windows, macOS
   and Linux) passes. `main` receives releases from `develop` only. Details in [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 - Each PR names the FR IDs it covers and is added to the board. An issue moves to **In Progress** when its branch
