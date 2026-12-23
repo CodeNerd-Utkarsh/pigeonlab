@@ -11,13 +11,16 @@ The stack is decided in [ADR 0001](adr/0001-stack.md): TypeScript, npm workspace
 
 ## 1. Milestones (v1)
 
-| Milestone | Goal (exit criteria) | Status |
-| --- | --- | --- |
-| **M0 · Foundations** | Stack chosen; skeleton runs; CI matrix (Win/macOS/Linux) green; one-command install works on all three | Not started |
-| **M1 · Send a request** | Build any HTTP request, send through the local server, see the full response with timings; history; server hardened | Not started |
-| **M2 · Organize** | Workspaces on disk; collections and folders; environments, variables and secrets | Not started |
-| **M3 · Interop** | cURL import and export; code snippets; collection bundles | Not started |
-| **M4 · Polish + v1.0** | Command palette, shortcuts, themes, accessibility, sample workspace, docs; v1.0 release | Not started |
+Progress is tracked on GitHub, not in this file: each milestone links to its issues, and the
+[project board](https://github.com/users/CodeNerd-Utkarsh/projects/7) shows what is in progress.
+
+| Milestone | Goal (exit criteria) |
+| --- | --- |
+| [**M0 · Foundations**](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestone/1) | Stack chosen; skeleton runs; CI matrix (Win/macOS/Linux) green; one-command install works on all three |
+| [**M1 · Send a request**](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestone/2) | Build any HTTP request, send through the local server, see the full response with timings; history; server hardened |
+| [**M2 · Organize**](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestone/3) | Workspaces on disk; collections and folders; environments, variables and secrets |
+| [**M3 · Interop**](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestone/4) | cURL import and export; code snippets; collection bundles |
+| [**M4 · Polish + v1.0**](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestone/5) | Command palette, shortcuts, themes, accessibility, sample workspace, docs; v1.0 release |
 
 v2 milestones (scripts and tests, OpenAPI import, collection runner) are planned after v1.0.
 
@@ -78,5 +81,7 @@ feature, not later.
 - One issue per branch (`<area>/<issue>-<slug>`), branched from `develop`, squash-merged with the GitHub noreply email.
 - **Every PR targets `develop`** and merges only after CI (typecheck, tests, build, smoke test on Windows, macOS
   and Linux) passes. `main` receives releases from `develop` only. Details in [`CONTRIBUTING.md`](../CONTRIBUTING.md).
-- Each PR names the FR IDs it covers; the board moves Todo → In progress → Done.
+- Each PR names the FR IDs it covers and is added to the board. An issue moves to **In Progress** when its branch
+  is created; it moves to **Done** automatically when its PR merges.
+- Work without an issue gets one first, so the board shows everything.
 - Slow pace: finish one issue, review it together, then start the next.
