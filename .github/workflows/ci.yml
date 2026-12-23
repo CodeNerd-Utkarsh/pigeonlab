@@ -18,7 +18,9 @@ jobs:
   build-test:
     name: build-test (${{ matrix.os }}, node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # Generous on purpose: in practice this also counts time spent waiting for a runner, and macOS
+    # runners can take 15+ minutes to pick up a job. The job itself takes about 2 minutes.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
