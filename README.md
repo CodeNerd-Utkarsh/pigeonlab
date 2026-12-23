@@ -42,8 +42,20 @@ Requires **Node.js 22 or later** (LTS recommended).
 git clone https://github.com/CodeNerd-Utkarsh/pigeonlab.git
 cd pigeonlab
 npm install
-npm start          # builds everything, then serves http://127.0.0.1:5199
+npm start          # builds if needed, serves http://127.0.0.1:5199 and opens your browser
 ```
+
+`npm start` runs `node scripts/setup.mjs start`. The setup script also has:
+
+| Command | What it does |
+| --- | --- |
+| `node scripts/setup.mjs install` | Install dependencies, build, create the data folder, then start |
+| `node scripts/setup.mjs update` | `git pull`, reinstall and rebuild |
+| `node scripts/setup.mjs uninstall` | Remove dependencies and build output; add `--purge` to delete your data too |
+
+Options: `--no-open` (don't open the browser), `--no-start` (install only), `--yes` (skip the uninstall prompt).
+If port 5199 is busy, the next free port is used. Set `PIGEONLAB_PORT` to choose one, and `PIGEONLAB_DATA_DIR`
+to move the data folder (default `~/.pigeonlab`, or `%APPDATA%\PigeonLab` on Windows).
 
 Development:
 

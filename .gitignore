@@ -5,3 +5,5 @@ dist/
 *.log
 # local secrets for workspaces
 *.secrets.json
+# written by the installer (scripts/install.sh, install.ps1)
+.pigeonlab-install
