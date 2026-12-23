@@ -2,7 +2,7 @@
 // PigeonLab setup: install, start, update and uninstall on Windows, macOS and Linux (FR-INS-3..5).
 // No dependencies: this runs before `npm install`.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -40,6 +40,10 @@ Options:
   --no-start  With install: do not start afterwards
   --purge     With uninstall: also delete your data folder
   --yes       With uninstall: do not ask for confirmation
+
+Used by the installers (install.sh, install.ps1):
+  --mark-installed  With install: record that the installer created this folder, so uninstall
+                    may delete it
 
 Environment:
   PIGEONLAB_PORT      Port to use (default 5199, or the next free one)
@@ -215,6 +219,7 @@ async function main() {
 
   switch (command) {
     case 'install':
+      if (flags.has('--mark-installed')) writeFileSync(join(APP_DIR, INSTALL_MARKER), `${APP_DIR}\n`);
       installDependencies();
       build();
       log(`Data folder: ${ensureDataDir()}`);

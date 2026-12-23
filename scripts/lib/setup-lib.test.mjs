@@ -20,6 +20,10 @@ describe('parseArgs', () => {
     expect([...flags]).toEqual(['--purge', '--yes']);
   });
 
+  it('accepts --mark-installed for the installers', () => {
+    expect(parseArgs(['install', '--mark-installed']).flags.has('--mark-installed')).toBe(true);
+  });
+
   it('maps -h and --help to help', () => {
     expect(parseArgs(['start', '-h']).command).toBe('help');
   });

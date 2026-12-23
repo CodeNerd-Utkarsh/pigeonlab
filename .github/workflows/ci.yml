@@ -41,6 +41,64 @@ jobs:
       - name: Smoke test the built app
         run: node scripts/ci-smoke.mjs
 
+  # Runs the one-line installers the way users do (curl | bash, irm | iex), against this commit.
+  install:
+    name: install (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      PIGEONLAB_REPO: ${{ github.workspace }}
+      PIGEONLAB_REF: ci-install
+      PIGEONLAB_DIR: ${{ runner.temp }}/pigeonlab
+      PIGEONLAB_DATA_DIR: ${{ runner.temp }}/pigeonlab-data
+      PIGEONLAB_NO_START: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Make this commit cloneable as a branch
+        shell: bash
+        run: git branch ci-install HEAD
+
+      - name: Install (as curl | bash)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: cat scripts/install.sh | bash
+      - name: Install (as irm | iex)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Get-Content -Raw scripts/install.ps1 | Invoke-Expression
+
+      - name: Installed copy starts and answers
+        shell: bash
+        working-directory: ${{ runner.temp }}/pigeonlab
+        run: node scripts/ci-smoke.mjs
+
+      - name: Refuses to install over an existing install
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if cat scripts/install.sh | bash; then echo "::error::installed over an existing folder"; exit 1; fi
+      - name: Refuses to install over an existing install (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $failed = $false
+          try { Get-Content -Raw scripts/install.ps1 | Invoke-Expression } catch { $failed = $true; Write-Host $_ }
+          if (-not $failed) { Write-Error 'installed over an existing folder'; exit 1 }
+
+      - name: Uninstall removes the installed folder and data
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          node pigeonlab/scripts/setup.mjs uninstall --purge --yes
+          test ! -e pigeonlab && test ! -e pigeonlab-data
+
   # main only accepts PRs from develop (see CONTRIBUTING.md).
   source-branch:
     name: source-branch
@@ -61,13 +119,14 @@ jobs:
   ci:
     name: ci
     if: always()
-    needs: [build-test, source-branch]
+    needs: [build-test, install, source-branch]
     runs-on: ubuntu-latest
     steps:
       - name: Check results
         env:
           BUILD_TEST: ${{ needs.build-test.result }}
+          INSTALL: ${{ needs.install.result }}
           SOURCE_BRANCH: ${{ needs.source-branch.result }}
         run: |
-          echo "build-test: $BUILD_TEST, source-branch: $SOURCE_BRANCH"
-          [ "$BUILD_TEST" = "success" ] && [ "$SOURCE_BRANCH" = "success" ]
+          echo "build-test: $BUILD_TEST, install: $INSTALL, source-branch: $SOURCE_BRANCH"
+          [ "$BUILD_TEST" = "success" ] && [ "$INSTALL" = "success" ] && [ "$SOURCE_BRANCH" = "success" ]

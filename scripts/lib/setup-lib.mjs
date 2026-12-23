@@ -5,7 +5,7 @@ export const MIN_NODE_MAJOR = 22;
 export const INSTALL_MARKER = '.pigeonlab-install';
 export const COMMANDS = ['install', 'start', 'update', 'uninstall', 'help'];
 
-const FLAGS = new Set(['--no-open', '--no-start', '--purge', '--yes', '--help']);
+const FLAGS = new Set(['--no-open', '--no-start', '--purge', '--yes', '--help', '--mark-installed']);
 
 /** Parses `[command] [flags]`. Unknown input becomes an error, never a guess. */
 export function parseArgs(argv) {
