@@ -41,6 +41,20 @@ jobs:
       - name: Smoke test the built app
         run: node scripts/ci-smoke.mjs
 
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+
   # main only accepts PRs from develop (see CONTRIBUTING.md).
   source-branch:
     name: source-branch
@@ -61,13 +75,14 @@ jobs:
   ci:
     name: ci
     if: always()
-    needs: [build-test, source-branch]
+    needs: [lint, build-test, source-branch]
     runs-on: ubuntu-latest
     steps:
       - name: Check results
         env:
+          LINT: ${{ needs.lint.result }}
           BUILD_TEST: ${{ needs.build-test.result }}
           SOURCE_BRANCH: ${{ needs.source-branch.result }}
         run: |
-          echo "build-test: $BUILD_TEST, source-branch: $SOURCE_BRANCH"
-          [ "$BUILD_TEST" = "success" ] && [ "$SOURCE_BRANCH" = "success" ]
+          echo "lint: $LINT, build-test: $BUILD_TEST, source-branch: $SOURCE_BRANCH"
+          [ "$LINT" = "success" ] && [ "$BUILD_TEST" = "success" ] && [ "$SOURCE_BRANCH" = "success" ]

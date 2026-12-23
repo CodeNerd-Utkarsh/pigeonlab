@@ -65,6 +65,7 @@ Development:
 | `npm run dev` | UI dev server with hot reload (proxies `/api` to port 5199) |
 | `npm test` | Unit and integration tests (Vitest) |
 | `npm run typecheck` | TypeScript checks for every package |
+| `npm run lint` / `npm run format` | ESLint; Prettier (formats code, not Markdown) |
 
 Layout: `packages/engine` (request engine, no UI or server dependencies), `apps/server` (Fastify local server),
 `apps/web` (React + Vite UI).
