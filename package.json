@@ -25,7 +25,8 @@
     "pretest": "npm run build -w @pigeonlab/engine",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "ci:local": "node scripts/ci-local.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
