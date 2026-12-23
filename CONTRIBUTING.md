@@ -19,7 +19,8 @@ feature branch ──PR──▶ develop ──PR (release)──▶ main
 
 1. Pick an issue from the [project board](https://github.com/users/CodeNerd-Utkarsh/projects/7).
 2. Branch from `develop`, named as in [Naming](#naming), for example `feat/7-send-request`.
-3. Open a PR into `develop`. Name the issue (`Closes #7`) and the spec requirement IDs it covers.
+3. Run **`npm run ci:local`** and fix anything it reports. It runs the same steps as CI, in the same order.
+   Only then open a PR into `develop`. Name the issue (`Closes #7`) and the spec requirement IDs it covers.
 4. Wait for **CI** to go green: lint and formatting, then typecheck, tests, build and a smoke test on Windows,
    macOS and Linux.
 5. Squash-merge. The branch is deleted automatically.
@@ -48,14 +49,21 @@ Breaking changes add `!` after the type (`feat(engine)!: …`) and a `BREAKING C
 
 ## Local checks
 
+Run everything CI runs, in one command:
+
 ```bash
-npm install
-npm run lint
-npm run format:check   # npm run format to fix
-npm run typecheck
-npm test
-npm run build
+npm run ci:local                 # add --skip-install if dependencies are already installed
 ```
+
+It runs `npm ci`, actionlint (workflow files), ESLint, Prettier, shellcheck (`install.sh`), typecheck, tests, build,
+a smoke test of the built app, and a real install from your last commit (`cat install.sh | bash`, a refused
+second install, then uninstall). Windows-only steps (`install.ps1`) run in CI only.
+
+It needs two tools that CI has: **actionlint** and **shellcheck**
+(`brew install actionlint shellcheck` on macOS).
+
+Individual steps: `npm run lint`, `npm run format:check` (`npm run format` to fix), `npm run typecheck`,
+`npm test`, `npm run build`.
 
 Dependencies come from the public npm registry (pinned in `.npmrc`). Before committing, check that
 `package-lock.json` contains no other registry URLs.
