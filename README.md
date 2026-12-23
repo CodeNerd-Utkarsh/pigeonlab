@@ -34,6 +34,29 @@ irm https://raw.githubusercontent.com/CodeNerd-Utkarsh/pigeonlab/main/scripts/in
 
 Requires **git** and **Node.js LTS**. The script checks for both, then clones, installs, builds and starts PigeonLab.
 
+## Run from source
+
+Requires **Node.js 22 or later** (LTS recommended).
+
+```bash
+git clone https://github.com/CodeNerd-Utkarsh/pigeonlab.git
+cd pigeonlab
+npm install
+npm start          # builds everything, then serves http://127.0.0.1:5199
+```
+
+Development:
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev:server` | API server on port 5199, restarting on changes |
+| `npm run dev` | UI dev server with hot reload (proxies `/api` to port 5199) |
+| `npm test` | Unit and integration tests (Vitest) |
+| `npm run typecheck` | TypeScript checks for every package |
+
+Layout: `packages/engine` (request engine, no UI or server dependencies), `apps/server` (Fastify local server),
+`apps/web` (React + Vite UI).
+
 ## v1 features (planned)
 
 - Request builder: any method, params, headers, JSON/form/multipart/binary bodies, Basic/Bearer/API-key auth
