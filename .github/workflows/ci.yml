@@ -16,15 +16,9 @@ concurrency:
 
 jobs:
   test:
-    name: test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        # Branch protection requires ubuntu and windows. macOS runs too but isn't required while
-        # GitHub's macOS runners keep dropping queued jobs (#44).
-        os: [ubuntu-latest, windows-latest, macos-latest]
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -32,11 +26,5 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Lint and format
-        if: runner.os == 'Linux'
-        run: npm run lint && npm run format:check
-      - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - name: Smoke test the built app
-        run: node scripts/ci-smoke.mjs

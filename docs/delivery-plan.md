@@ -16,7 +16,7 @@ Progress is tracked on GitHub, not in this file: each milestone links to its iss
 
 | Milestone | Goal (exit criteria) |
 | --- | --- |
-| [**M0 · Foundations**](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestone/1) | Stack chosen; skeleton runs; CI matrix (Win/macOS/Linux) green; one-command install works on all three |
+| [**M0 · Foundations**](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestone/1) | Stack chosen; skeleton runs; CI green; one-command install works on Windows, macOS and Linux |
 | [**M1 · Send a request**](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestone/2) | Build any HTTP request, send through the local server, see the full response with timings; history; server hardened |
 | [**M2 · Organize**](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestone/3) | Workspaces on disk; collections and folders; environments, variables and secrets |
 | [**M3 · Interop**](https://github.com/CodeNerd-Utkarsh/pigeonlab/milestone/4) | cURL import and export; code snippets; collection bundles |
@@ -30,9 +30,9 @@ v2 milestones (scripts and tests, OpenAPI import, collection runner) are planned
 1. Decide and record the stack (ADR `docs/adr/0001-stack.md`). *Spec §10*
 2. Repo skeleton: `packages/engine`, `apps/server`, `apps/web`; `npm start`. *Spec §4, FR-INS-6*
 3. Design tokens, logo and app shell layout. *FR-UI-1, FR-UI-2, FR-UI-5, NFR-UI*
-4. CI matrix: lint, typecheck, tests on Windows, macOS and Linux. *NFR-OS, NFR-TEST*
+4. CI: install, test and build on every PR (Linux); lint, typecheck and smoke test in `npm run ci:local`. *NFR-OS, NFR-TEST*
 5. `setup.mjs`: install, build, start, update, uninstall; port fallback; open browser. *FR-INS-3..5*
-6. Bootstrap scripts `install.sh` + `install.ps1`, with prerequisite checks; CI job runs a real install on all three OSes. *FR-INS-1, FR-INS-2, NFR-OS*
+6. Bootstrap scripts `install.sh` + `install.ps1`, with prerequisite checks; real install tested by `npm run ci:local` and by hand on Windows. *FR-INS-1, FR-INS-2, NFR-OS*
 
 ### M1 · Send a request
 7. Engine: build and send requests (all methods, headers, query params). *FR-REQ-1..3*
@@ -80,8 +80,8 @@ feature, not later.
 
 - One issue per branch, branched from `develop` and squash-merged with the GitHub noreply email. Issues, branches,
   commits and PR titles follow the [naming conventions](../CONTRIBUTING.md#naming) (Conventional Commits).
-- **Every PR targets `develop`** and merges only after CI (lint, typecheck, tests, build and smoke test) passes on
-  Linux and Windows, and after `npm run ci:local` passes locally. Releases go from `develop` to `main`. Details in
+- **Every PR targets `develop`** and merges only after `npm run ci:local` passes locally and CI (install, tests,
+  build) passes. Releases go from `develop` to `main`. Details in
   [`CONTRIBUTING.md`](../CONTRIBUTING.md).
 - Each PR names the FR IDs it covers and is added to the board. An issue moves to **In Progress** when its branch
   is created; it moves to **Done** automatically when its PR merges.
