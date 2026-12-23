@@ -1,0 +1,32 @@
+{
+  "name": "pigeonlab",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Free, open-source, local-first API client.",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/engine",
+    "apps/server",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "npm run build -w @pigeonlab/engine -w @pigeonlab/web -w @pigeonlab/server",
+    "start": "npm run build && npm run serve",
+    "serve": "node apps/server/dist/index.js",
+    "dev": "npm run build -w @pigeonlab/engine && npm run dev -w @pigeonlab/web",
+    "dev:server": "npm run dev -w @pigeonlab/server",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "vitest run",
+    "pretypecheck": "npm run build -w @pigeonlab/engine",
+    "pretest": "npm run build -w @pigeonlab/engine"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.0.0"
+  }
+}
