@@ -1,3 +1,4 @@
+import { authParts, type Auth } from './auth.js';
 import { encodeBody, type RequestBody } from './body.js';
 import { EngineError } from './errors.js';
 
@@ -23,11 +24,17 @@ export interface RequestSpec {
   headers?: KeyValue[];
   /** Defaults to no body. Any method may carry one. */
   body?: RequestBody;
+  /**
+   * Defaults to none. With no auth set, credentials in the URL (`user:pass@`) are sent as Basic auth.
+   * Either way they are removed from the URL.
+   */
+  auth?: Auth;
 }
 
 /** A validated request, ready to send. */
 export interface PreparedRequest {
   method: string;
+  /** The URL to request. It never carries credentials: those become an `Authorization` header. */
   url: URL;
   /** Header name → values, in the order given. Names keep the user's spelling. */
   headers: Record<string, string[]>;
@@ -114,17 +121,33 @@ function dropHeader(headers: Record<string, string[]>, name: string): void {
  *
  * The engine owns message framing: any `Content-Length` or `Transfer-Encoding` the user set is replaced, since
  * a wrong one makes the request hang or be cut short. A user's `Content-Type` wins, except for multipart bodies,
- * which need the engine's boundary.
+ * which need the engine's boundary. Auth is applied last and replaces a header of the same name.
  */
 export function prepareRequest(spec: RequestSpec, userAgent: string, boundary?: string): PreparedRequest {
   const headers = buildHeaders(spec.headers, userAgent);
   dropHeader(headers, 'content-length');
   dropHeader(headers, 'transfer-encoding');
-  const prepared: PreparedRequest = {
-    method: normalizeMethod(spec.method),
-    url: buildUrl(spec.url, spec.params),
-    headers,
-  };
+  const url = buildUrl(spec.url, spec.params);
+  let auth = spec.auth;
+  if ((auth === undefined || auth.type === 'none') && (url.username || url.password)) {
+    auth = {
+      type: 'basic',
+      username: decodeURIComponent(url.username),
+      password: decodeURIComponent(url.password),
+    };
+  }
+  url.username = '';
+  url.password = '';
+  const { header, param } = authParts(auth);
+  if (param) {
+    const pair = `${encodeURIComponent(param.name)}=${encodeURIComponent(param.value)}`;
+    url.search = url.search ? `${url.search}&${pair}` : `?${pair}`;
+  }
+  if (header) {
+    dropHeader(headers, header.name.toLowerCase());
+    headers[header.name] = [header.value];
+  }
+  const prepared: PreparedRequest = { method: normalizeMethod(spec.method), url, headers };
   const encoded = encodeBody(spec.body, boundary);
   if (encoded) {
     if (encoded.required) dropHeader(headers, 'content-type');

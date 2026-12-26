@@ -7,6 +7,8 @@ export type EngineErrorCode =
   | 'INVALID_METHOD'
   /** A header name is not a valid HTTP token, or a value contains a line break. */
   | 'INVALID_HEADER'
+  /** The auth settings cannot be sent (for example a line break in a token). */
+  | 'INVALID_AUTH'
   /** The request was sent but failed on the network (see `systemCode`, for example ECONNREFUSED). */
   | 'REQUEST_FAILED';
 

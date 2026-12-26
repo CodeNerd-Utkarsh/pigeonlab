@@ -54,10 +54,6 @@ export async function sendRequest(spec: RequestSpec, options: SendOptions): Prom
   const prepared = prepareRequest(spec, options.userAgent);
   const { url, method } = prepared;
   const transport = url.protocol === 'https:' ? https : http;
-  const auth =
-    url.username || url.password
-      ? `${decodeURIComponent(url.username)}:${decodeURIComponent(url.password)}`
-      : undefined;
 
   return await new Promise((resolve, reject) => {
     const started = performance.now();
@@ -78,7 +74,6 @@ export async function sendRequest(spec: RequestSpec, options: SendOptions): Prom
         port: url.port || undefined,
         path: `${url.pathname}${url.search}`,
         headers: prepared.headers,
-        ...(auth ? { auth } : {}),
       },
       (res) => {
         const chunks: Buffer[] = [];
