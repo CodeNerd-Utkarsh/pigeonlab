@@ -171,6 +171,50 @@ export function registerWorkspaces(app: FastifyInstance, options: { dataDir: str
     }
   });
 
+  // Rename, duplicate and move return the new path, so open tabs can follow the file (FR-COL-2).
+  const entryAction =
+    (
+      action: (
+        workspace: Workspace,
+        body: Record<string, unknown>,
+      ) => Promise<{ path: string; revision?: string }>,
+    ) =>
+    async (request: { params: { id: string }; body: unknown }, reply: FastifyReply) => {
+      try {
+        const workspace = get(request.params.id);
+        const body = (
+          typeof request.body === 'object' && request.body !== null ? request.body : {}
+        ) as Record<string, unknown>;
+        const result = await action(workspace, body);
+        return { ...result, fingerprint: await workspace.fingerprint() };
+      } catch (err) {
+        return sendError(reply, err);
+      }
+    };
+  app.post<{ Params: { id: string } }>(
+    '/api/workspaces/:id/rename',
+    entryAction((w, b) => w.rename(String(b['path'] ?? ''), String(b['name'] ?? ''))),
+  );
+  app.post<{ Params: { id: string } }>(
+    '/api/workspaces/:id/duplicate',
+    entryAction((w, b) => w.duplicate(String(b['path'] ?? ''))),
+  );
+  app.post<{ Params: { id: string } }>(
+    '/api/workspaces/:id/move',
+    entryAction((w, b) => w.move(String(b['path'] ?? ''), String(b['parent'] ?? ''))),
+  );
+
+  app.get<{ Params: { id: string }; Querystring: { path?: string } }>(
+    '/api/workspaces/:id/inherited',
+    async (request, reply) => {
+      try {
+        return await get(request.params.id).inherited(request.query.path ?? '');
+      } catch (err) {
+        return sendError(reply, err);
+      }
+    },
+  );
+
   app.delete<{ Params: { id: string }; Body: { path?: unknown } }>(
     '/api/workspaces/:id/entries',
     async (request, reply) => {

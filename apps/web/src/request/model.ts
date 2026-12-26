@@ -8,6 +8,7 @@ import type {
   WireMultipartField,
   WireRequest,
 } from '../api/types.js';
+import type { StoredAuth } from '@pigeonlab/engine/workspace';
 
 /** One editable row of a key-value table. */
 export interface Row {
@@ -30,7 +31,8 @@ export interface MultipartRow extends Row {
 }
 
 export type BodyMode = 'none' | 'raw' | 'urlencoded' | 'multipart' | 'binary';
-export type AuthMode = Auth['type'];
+/** `inherit` takes the collection's or folder's auth (FR-COL-3); outside a collection it sends none. */
+export type AuthMode = Auth['type'] | 'inherit';
 
 /**
  * A request as edited in the UI. Every body and auth type keeps its own values, so switching the type back and
@@ -90,7 +92,7 @@ export function newDraft(): RequestDraft {
     headers: [],
     body: { mode: 'none', raw: { language: 'json', text: '' }, urlencoded: [], multipart: [] },
     auth: {
-      mode: 'none',
+      mode: 'inherit',
       basic: { username: '', password: '' },
       bearer: { token: '' },
       apikey: { name: 'X-API-Key', value: '', in: 'header' },
@@ -230,6 +232,7 @@ export function fromWire(wire: WireRequest): RequestDraft {
   }
   if (body?.type === 'binary') draft.body = { ...draft.body, mode: 'binary' };
   const auth = wire.auth;
+  if (auth?.type === 'none') draft.auth = { ...draft.auth, mode: 'none' };
   if (auth?.type === 'basic')
     draft.auth = {
       ...draft.auth,
@@ -300,7 +303,8 @@ export function toRequestFile(draft: RequestDraft, name = draft.name): RequestFi
     ...(params.length ? { params } : {}),
     ...(wire.headers?.length ? { headers: wire.headers } : {}),
     ...(body && body.type !== 'none' ? { body } : {}),
-    ...(wire.auth && wire.auth.type !== 'none' ? { auth: wire.auth } : {}),
+    // No `auth` in the file means inherit; an explicit `none` sends no credentials (FR-COL-3).
+    ...(draft.auth.mode === 'inherit' ? {} : { auth: wire.auth }),
     ...settingsPart,
   };
 }
@@ -344,7 +348,7 @@ export function fromRequestFile(
     url: file.url,
     ...(file.headers ? { headers: file.headers } : {}),
     ...(wireBody ? { body: wireBody } : {}),
-    ...(file.auth ? { auth: file.auth } : {}),
+    ...(file.auth && file.auth.type !== 'inherit' ? { auth: file.auth } : {}),
     ...(file.settings ? { settings: file.settings } : {}),
   });
   draft.name = file.name;
@@ -353,4 +357,28 @@ export function fromRequestFile(
     .map((p) => ({ id: newId(), name: p.name, value: p.value, enabled: false }));
   draft.source = source;
   return draft;
+}
+
+/** The editor's auth state for a stored auth; none stored means inherit (FR-COL-3). */
+export function authStateFrom(
+  stored: StoredAuth | undefined,
+  fallback: AuthMode = 'inherit',
+): RequestDraft['auth'] {
+  const state = newDraft().auth;
+  if (!stored) return { ...state, mode: fallback };
+  switch (stored.type) {
+    case 'basic':
+      return { ...state, mode: 'basic', basic: { username: stored.username, password: stored.password } };
+    case 'bearer':
+      return { ...state, mode: 'bearer', bearer: { token: stored.token } };
+    case 'apikey':
+      return { ...state, mode: 'apikey', apikey: { name: stored.name, value: stored.value, in: stored.in } };
+    default:
+      return { ...state, mode: stored.type };
+  }
+}
+
+/** The auth to store for an editor state; `inherit` stores nothing. */
+export function storedAuthFrom(state: RequestDraft['auth']): StoredAuth | undefined {
+  return state.mode === 'inherit' ? undefined : wireAuth(state);
 }

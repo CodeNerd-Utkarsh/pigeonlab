@@ -1,3 +1,4 @@
+import type { Inherited } from '@pigeonlab/engine/workspace';
 import { useMemo, useState } from 'react';
 import { METHODS, type RequestDraft, type Row } from '../request/model.js';
 import { parseQuery, withQuery } from '../request/query.js';
@@ -38,11 +39,21 @@ interface RequestEditorProps {
   onSend: () => void;
   /** Save to the workspace (Ctrl/⌘ + S). */
   onSave?: () => void;
+  /** Headers and auth from the collection and folders around a saved request (FR-COL-3). */
+  inherited?: Inherited | undefined;
   onCancel: () => void;
 }
 
 /** Method, URL, send, and the Params, Headers, Body, Auth and Settings tabs (FR-REQ-1..7). */
-export function RequestEditor({ draft, onChange, sending, onSend, onCancel, onSave }: RequestEditorProps) {
+export function RequestEditor({
+  draft,
+  onChange,
+  sending,
+  onSend,
+  onCancel,
+  onSave,
+  inherited,
+}: RequestEditorProps) {
   const [section, setSection] = useState<Section>('params');
   const [customMethod, setCustomMethod] = useState(!(METHODS as readonly string[]).includes(draft.method));
   const edit = (patch: Partial<RequestDraft>) => onChange({ ...draft, ...patch, dirty: true });
@@ -68,7 +79,11 @@ export function RequestEditor({ draft, onChange, sending, onSend, onCancel, onSa
     { id: 'params', label: 'Params', badge: count(enabledParams) },
     { id: 'headers', label: 'Headers', badge: count(draft.headers) },
     { id: 'body', label: 'Body', badge: draft.body.mode === 'none' ? undefined : '●' },
-    { id: 'auth', label: 'Auth', badge: draft.auth.mode === 'none' ? undefined : '●' },
+    {
+      id: 'auth',
+      label: 'Auth',
+      badge: draft.auth.mode === 'none' || draft.auth.mode === 'inherit' ? undefined : '●',
+    },
     { id: 'settings', label: 'Settings' },
   ];
 
@@ -180,8 +195,38 @@ export function RequestEditor({ draft, onChange, sending, onSend, onCancel, onSa
             nameSuggestions={HEADER_NAMES}
           />
         ) : null}
+        {section === 'headers' && inherited?.headers.length ? (
+          <div className={styles.inherited}>
+            <p className={styles.inheritedTitle}>Inherited headers</p>
+            <table className={styles.inheritedTable}>
+              <tbody>
+                {inherited.headers.map((h) => {
+                  const overridden = draft.headers.some(
+                    (own) => own.enabled && own.name.trim().toLowerCase() === h.name.toLowerCase(),
+                  );
+                  return (
+                    <tr key={h.name} className={overridden ? styles.overridden : undefined}>
+                      <td className={styles.inheritedName}>{h.name}</td>
+                      <td className={styles.inheritedValue}>{h.value}</td>
+                      <td className={styles.inheritedFrom}>
+                        {overridden ? 'replaced by this request' : `from ${h.from}`}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
         {section === 'body' ? <BodyEditor body={draft.body} onChange={(body) => edit({ body })} /> : null}
-        {section === 'auth' ? <AuthEditor auth={draft.auth} onChange={(auth) => edit({ auth })} /> : null}
+        {section === 'auth' ? (
+          <AuthEditor
+            auth={draft.auth}
+            onChange={(auth) => edit({ auth })}
+            inherited={draft.source ? (inherited ? (inherited.auth ?? null) : undefined) : undefined}
+            parentLabel={draft.source ? 'its collection or folder' : 'the parent'}
+          />
+        ) : null}
         {section === 'settings' ? (
           <SettingsEditor settings={draft.settings} onChange={(settings) => edit({ settings })} />
         ) : null}

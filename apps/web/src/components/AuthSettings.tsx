@@ -1,3 +1,4 @@
+import type { Inherited } from '@pigeonlab/engine/workspace';
 import type { AuthMode, RequestDraft } from '../request/model.js';
 import styles from './Editor.module.css';
 
@@ -5,6 +6,7 @@ type AuthState = RequestDraft['auth'];
 type Settings = RequestDraft['settings'];
 
 const AUTH_MODES: { id: AuthMode; label: string }[] = [
+  { id: 'inherit', label: 'Inherit from parent' },
   { id: 'none', label: 'No auth' },
   { id: 'basic', label: 'Basic' },
   { id: 'bearer', label: 'Bearer token' },
@@ -21,7 +23,30 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 /** Auth: none, Basic, Bearer, API key in a header or the query (FR-REQ-5). */
-export function AuthEditor({ auth, onChange }: { auth: AuthState; onChange: (auth: AuthState) => void }) {
+const AUTH_LABEL = { basic: 'Basic', bearer: 'Bearer token', apikey: 'API key', none: 'No auth' } as const;
+
+/** One line saying what an inherited auth is, without showing the secret. */
+export function describeAuth(auth: NonNullable<Inherited['auth']>['auth']): string {
+  if (auth.type === 'basic') return `Basic, user ${auth.username || '(empty)'}`;
+  if (auth.type === 'apikey') return `API key ${auth.name} in the ${auth.in}`;
+  return AUTH_LABEL[auth.type];
+}
+
+export function AuthEditor({
+  auth,
+  onChange,
+  inherited,
+  parentLabel = 'the parent',
+  allowInherit = true,
+}: {
+  auth: AuthState;
+  onChange: (auth: AuthState) => void;
+  /** What `inherit` resolves to; `undefined` while unknown or outside a collection. */
+  inherited?: Inherited['auth'] | null;
+  parentLabel?: string;
+  /** False for a collection: nothing is above it. */
+  allowInherit?: boolean;
+}) {
   return (
     <div className={styles.form}>
       <Field label="Type">
@@ -30,14 +55,29 @@ export function AuthEditor({ auth, onChange }: { auth: AuthState; onChange: (aut
           value={auth.mode}
           onChange={(e) => onChange({ ...auth, mode: e.target.value as AuthMode })}
         >
-          {AUTH_MODES.map((m) => (
+          {AUTH_MODES.filter((m) => allowInherit || m.id !== 'inherit').map((m) => (
             <option key={m.id} value={m.id}>
               {m.label}
             </option>
           ))}
         </select>
       </Field>
-      {auth.mode === 'none' ? <p className={styles.hint}>No credentials are added to this request.</p> : null}
+      {auth.mode === 'none' ? (
+        <p className={styles.hint}>No credentials are added, even if {parentLabel} has some.</p>
+      ) : null}
+      {auth.mode === 'inherit' ? (
+        <p className={styles.hint}>
+          {inherited ? (
+            <>
+              Uses <strong>{describeAuth(inherited.auth)}</strong> from <strong>{inherited.from}</strong>.
+            </>
+          ) : inherited === null ? (
+            `Nothing to inherit: ${parentLabel} has no auth, so no credentials are added.`
+          ) : (
+            'Takes the auth of the collection or folder this request is saved in. Unsaved requests send none.'
+          )}
+        </p>
+      ) : null}
       {auth.mode === 'basic' ? (
         <>
           <Field label="Username">

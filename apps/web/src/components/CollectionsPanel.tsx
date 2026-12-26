@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, workspaces, type TreeNode } from '../api/client.js';
 import type { WorkspaceApi } from '../workspace/useWorkspace.js';
+import { ContainerSettingsDialog, DeleteDialog, MoveDialog } from './CollectionDialogs.js';
 import styles from './Workspace.module.css';
 
 interface CollectionsPanelProps {
@@ -8,6 +9,11 @@ interface CollectionsPanelProps {
   onOpenRequest: (path: string) => void;
   /** Path of the request in the active tab, to highlight it. */
   activePath: string | undefined;
+  /** A request or folder moved or was renamed: open tabs follow it. */
+  /** For a renamed request, also its new name and revision, since both live in the file. */
+  onPathChange: (from: string, to: string, renamed?: { name: string; revision: string }) => void;
+  /** A request, folder or collection was deleted. */
+  onRemoved: (path: string) => void;
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong.');
@@ -110,101 +116,158 @@ function OpenWorkspace({ workspace }: { workspace: WorkspaceApi }) {
   );
 }
 
-function Tree({
-  nodes,
-  depth,
-  expanded,
-  toggle,
-  onOpenRequest,
-  activePath,
-}: {
-  nodes: TreeNode[];
-  depth: number;
-  expanded: Set<string>;
-  toggle: (path: string) => void;
-  onOpenRequest: (path: string) => void;
-  activePath: string | undefined;
-}) {
+type Dialog =
+  | { kind: 'delete'; node: TreeNode }
+  | { kind: 'move'; node: TreeNode }
+  | { kind: 'settings'; node: TreeNode };
+
+interface MenuItem {
+  label: string;
+  run: () => void;
+  danger?: boolean;
+}
+
+/** A small popup menu for a tree row; closes on outside click, Esc or after a choice. */
+function NodeMenu({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector('button')?.focus();
+    const onDown = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) onClose();
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [onClose]);
   return (
-    <ul
-      role={depth === 0 ? 'tree' : 'group'}
-      aria-label={depth === 0 ? 'Collections' : undefined}
-      className={styles.tree}
-    >
-      {nodes.map((node) => {
-        const pad = { paddingLeft: `${8 + depth * 14}px` };
-        if (node.type === 'request') {
-          return (
-            <li key={node.path} role="treeitem" aria-selected={node.path === activePath}>
-              <button
-                type="button"
-                className={styles.node}
-                style={pad}
-                onClick={() => onOpenRequest(node.path)}
-                title={node.error ?? node.path}
-              >
-                <span className={styles.method} data-method={node.method}>
-                  {node.error ? '!' : node.method}
-                </span>
-                <span className={node.error ? styles.broken : styles.nodeName}>{node.name}</span>
-              </button>
-            </li>
-          );
+    <div
+      ref={ref}
+      className={styles.menu}
+      role="menu"
+      onKeyDown={(e) => {
+        const buttons = [...(ref.current?.querySelectorAll('button') ?? [])];
+        const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          onClose();
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          buttons[(at + (e.key === 'ArrowDown' ? 1 : buttons.length - 1)) % buttons.length]?.focus();
         }
-        const open = expanded.has(node.path);
-        return (
-          <li key={node.path} role="treeitem" aria-expanded={open} aria-selected={false}>
-            <button
-              type="button"
-              className={styles.node}
-              style={pad}
-              onClick={() => toggle(node.path)}
-              title={node.error ?? node.path}
-            >
-              <span className={styles.chevron} aria-hidden="true">
-                {open ? '▾' : '▸'}
-              </span>
-              <span className={node.type === 'collection' ? styles.collectionName : styles.nodeName}>
-                {node.name}
-              </span>
-              {node.children?.length ? <span className={styles.count}>{node.children.length}</span> : null}
-            </button>
-            {open && node.children?.length ? (
-              <Tree
-                nodes={node.children}
-                depth={depth + 1}
-                expanded={expanded}
-                toggle={toggle}
-                onOpenRequest={onOpenRequest}
-                activePath={activePath}
-              />
-            ) : null}
-          </li>
-        );
-      })}
-    </ul>
+      }}
+    >
+      {items.map((item) => (
+        <button
+          key={item.label}
+          type="button"
+          role="menuitem"
+          className={item.danger ? `${styles.menuItem} ${styles.menuDanger}` : styles.menuItem}
+          onClick={() => {
+            onClose();
+            item.run();
+          }}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
-/** The Collections sidebar: open or create a workspace, then browse it (FR-COL-1, FR-COL-5). */
-export function CollectionsPanel({ workspace, onOpenRequest, activePath }: CollectionsPanelProps) {
+const DRAG_TYPE = 'application/x-pigeonlab-path';
+const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
+
+/** The Collections sidebar: open a workspace, then organize it (FR-COL-1, FR-COL-2, FR-COL-3, FR-COL-5). */
+export function CollectionsPanel({
+  workspace,
+  onOpenRequest,
+  activePath,
+  onPathChange,
+  onRemoved,
+}: CollectionsPanelProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
   const [error, setError] = useState<string>();
+  const [menuFor, setMenuFor] = useState<string>();
+  const [renaming, setRenaming] = useState<string>();
+  const [dialog, setDialog] = useState<Dialog>();
+  const [dragging, setDragging] = useState<string>();
+  const [dropOn, setDropOn] = useState<string>();
 
   if (workspace.loading) return <p className={styles.muted}>Loading…</p>;
   const info = workspace.info;
   if (!info) return <OpenWorkspace workspace={workspace} />;
+  const id = info.id;
+
+  const run = async <T extends { fingerprint: string }>(change: () => Promise<T>): Promise<T | undefined> => {
+    try {
+      setError(undefined);
+      return await workspace.mutate(change);
+    } catch (err) {
+      setError(message(err));
+      return undefined;
+    }
+  };
+
+  const createCollection = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!name.trim()) return;
+    if (await run(() => workspaces.create(id, 'collection', '', name.trim()))) {
+      setName('');
+      setNaming(false);
+    }
+  };
+
+  const newIn = async (parent: string, type: 'folder' | 'request') => {
+    const created = await run(() =>
+      workspaces.create(id, type, parent, type === 'folder' ? 'New folder' : 'New request'),
+    );
+    if (!created) return;
+    setCollapsed((c) => {
+      const next = new Set(c);
+      next.delete(parent);
+      return next;
+    });
+    const nodePath = type === 'folder' ? parentOf(created.path) : created.path; // a folder's file is <dir>/folder.json
+    if (type === 'request') onOpenRequest(nodePath);
+    setRenaming(nodePath);
+  };
+
+  const rename = async (node: TreeNode, next: string) => {
+    setRenaming(undefined);
+    if (!next.trim() || next.trim() === node.name) return;
+    const result = await run(() => workspaces.rename(id, node.path, next.trim()));
+    if (!result) return;
+    if (node.type === 'request' && result.revision)
+      onPathChange(node.path, result.path, { name: next.trim(), revision: result.revision });
+    else if (result.path !== node.path) onPathChange(node.path, result.path);
+  };
+
+  const move = async (path: string, parent: string) => {
+    if (parent === parentOf(path) || parent === path || parent.startsWith(`${path}/`)) return;
+    const result = await workspace.mutate(() => workspaces.move(id, path, parent));
+    if (result.path !== path) onPathChange(path, result.path);
+  };
+
+  const menuItems = (node: TreeNode): MenuItem[] => {
+    const items: MenuItem[] = [];
+    if (node.type === 'request') items.push({ label: 'Open', run: () => onOpenRequest(node.path) });
+    else {
+      items.push({ label: 'New request', run: () => void newIn(node.path, 'request') });
+      items.push({ label: 'New folder', run: () => void newIn(node.path, 'folder') });
+    }
+    items.push({ label: 'Rename', run: () => setRenaming(node.path) });
+    items.push({ label: 'Duplicate', run: () => void run(() => workspaces.duplicate(id, node.path)) });
+    if (node.type !== 'collection')
+      items.push({ label: 'Move to…', run: () => setDialog({ kind: 'move', node }) });
+    if (node.type !== 'request')
+      items.push({ label: 'Auth and headers…', run: () => setDialog({ kind: 'settings', node }) });
+    items.push({ label: 'Delete…', danger: true, run: () => setDialog({ kind: 'delete', node }) });
+    return items;
+  };
 
   // Collections and folders start open; remember the ones the user closes.
-  const expanded = new Set<string>();
-  const walk = (nodes: TreeNode[]) =>
-    nodes.forEach((n) => {
-      if (n.type !== 'request' && !collapsed.has(n.path)) expanded.add(n.path);
-      if (n.children) walk(n.children);
-    });
-  walk(workspace.tree);
+  const isOpen = (path: string) => !collapsed.has(path);
   const toggle = (path: string) =>
     setCollapsed((c) => {
       const next = new Set(c);
@@ -213,18 +276,144 @@ export function CollectionsPanel({ workspace, onOpenRequest, activePath }: Colle
       return next;
     });
 
-  const createCollection = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!name.trim()) return;
-    try {
-      await workspace.mutate(() => workspaces.create(info.id, 'collection', '', name.trim()));
-      setName('');
-      setNaming(false);
-      setError(undefined);
-    } catch (err) {
-      setError(message(err));
-    }
-  };
+  // Drop targets: a collection or folder, or a request (meaning its folder).
+  const dropTarget = (node: TreeNode) => (node.type === 'request' ? parentOf(node.path) : node.path);
+  const canDrop = (target: string) =>
+    Boolean(dragging) &&
+    target !== parentOf(dragging ?? '') &&
+    target !== dragging &&
+    !target.startsWith(`${dragging}/`);
+
+  const renderNodes = (nodes: TreeNode[], depth: number): ReactNode => (
+    <ul
+      role={depth === 0 ? 'tree' : 'group'}
+      aria-label={depth === 0 ? 'Collections' : undefined}
+      className={styles.tree}
+    >
+      {nodes.map((node) => {
+        const open = node.type !== 'request' && isOpen(node.path);
+        const target = dropTarget(node);
+        return (
+          <li
+            key={node.path}
+            role="treeitem"
+            aria-selected={node.path === activePath}
+            aria-expanded={node.type === 'request' ? undefined : open}
+          >
+            <div
+              className={`${styles.nodeRow} ${dropOn === node.path ? styles.dropTarget : ''} ${dragging === node.path ? styles.dragSource : ''}`}
+              draggable={node.type !== 'collection' && renaming !== node.path}
+              onDragStart={(e) => {
+                e.dataTransfer.setData(DRAG_TYPE, node.path);
+                e.dataTransfer.effectAllowed = 'move';
+                setDragging(node.path);
+              }}
+              onDragEnd={() => {
+                setDragging(undefined);
+                setDropOn(undefined);
+              }}
+              onDragOver={(e) => {
+                if (!canDrop(target)) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                setDropOn(node.type === 'request' ? parentOf(node.path) : node.path);
+              }}
+              onDragLeave={() => setDropOn((d) => (d === node.path ? undefined : d))}
+              onDrop={(e) => {
+                e.preventDefault();
+                const from = e.dataTransfer.getData(DRAG_TYPE);
+                setDragging(undefined);
+                setDropOn(undefined);
+                if (from) move(from, target).catch((err: unknown) => setError(message(err)));
+              }}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setMenuFor(node.path);
+              }}
+            >
+              {renaming === node.path ? (
+                <input
+                  className={styles.renameInput}
+                  style={{ marginLeft: `${8 + depth * 14}px` }}
+                  defaultValue={node.name}
+                  aria-label={`New name for ${node.name}`}
+                  autoFocus
+                  onFocus={(e) => e.target.select()}
+                  onBlur={(e) => void rename(node, e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.currentTarget.blur();
+                    if (e.key === 'Escape') {
+                      e.stopPropagation();
+                      setRenaming(undefined);
+                    }
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  className={styles.node}
+                  style={{ paddingLeft: `${8 + depth * 14}px` }}
+                  title={node.error ?? node.path}
+                  onClick={() => (node.type === 'request' ? onOpenRequest(node.path) : toggle(node.path))}
+                  onKeyDown={(e) => {
+                    if (e.key === 'F2') {
+                      e.preventDefault();
+                      setRenaming(node.path);
+                    } else if (e.key === 'Delete' || (e.key === 'Backspace' && e.metaKey)) {
+                      e.preventDefault();
+                      setDialog({ kind: 'delete', node });
+                    } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+                      e.preventDefault();
+                      setMenuFor(node.path);
+                    }
+                  }}
+                >
+                  {node.type === 'request' ? (
+                    <span className={styles.method} data-method={node.method}>
+                      {node.error ? '!' : node.method}
+                    </span>
+                  ) : (
+                    <span className={styles.chevron} aria-hidden="true">
+                      {open ? '▾' : '▸'}
+                    </span>
+                  )}
+                  <span
+                    className={
+                      node.error
+                        ? styles.broken
+                        : node.type === 'collection'
+                          ? styles.collectionName
+                          : styles.nodeName
+                    }
+                  >
+                    {node.name}
+                  </span>
+                  {node.type !== 'request' && node.children?.length ? (
+                    <span className={styles.count}>{node.children.length}</span>
+                  ) : null}
+                </button>
+              )}
+              <button
+                type="button"
+                className={styles.rowMenuButton}
+                aria-label={`Actions for ${node.name}`}
+                aria-haspopup="menu"
+                aria-expanded={menuFor === node.path}
+                title="Actions"
+                onClick={() => setMenuFor(menuFor === node.path ? undefined : node.path)}
+              >
+                ⋯
+              </button>
+              {menuFor === node.path ? (
+                <NodeMenu items={menuItems(node)} onClose={() => setMenuFor(undefined)} />
+              ) : null}
+            </div>
+            {open && node.children?.length ? renderNodes(node.children, depth + 1) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
 
   return (
     <div className={styles.panel}>
@@ -253,7 +442,7 @@ export function CollectionsPanel({ workspace, onOpenRequest, activePath }: Colle
       {workspace.changedOnDisk ? (
         <div className={styles.banner} role="status">
           Files changed on disk.
-          <button type="button" className={styles.link} onClick={() => void workspace.reload(info.id)}>
+          <button type="button" className={styles.link} onClick={() => void workspace.reload(id)}>
             Reload
           </button>
         </div>
@@ -294,17 +483,35 @@ export function CollectionsPanel({ workspace, onOpenRequest, activePath }: Colle
           </p>
         </div>
       ) : (
-        <div className={styles.treeWrap}>
-          <Tree
-            nodes={workspace.tree}
-            depth={0}
-            expanded={expanded}
-            toggle={toggle}
-            onOpenRequest={onOpenRequest}
-            activePath={activePath}
-          />
-        </div>
+        <div className={styles.treeWrap}>{renderNodes(workspace.tree, 0)}</div>
       )}
+
+      {dialog?.kind === 'delete' ? (
+        <DeleteDialog
+          node={dialog.node}
+          onClose={() => setDialog(undefined)}
+          onConfirm={async () => {
+            await workspace.mutate(() => workspaces.remove(id, dialog.node.path));
+            onRemoved(dialog.node.path);
+          }}
+        />
+      ) : null}
+      {dialog?.kind === 'move' ? (
+        <MoveDialog
+          node={dialog.node}
+          tree={workspace.tree}
+          onClose={() => setDialog(undefined)}
+          onMove={(parent) => move(dialog.node.path, parent)}
+        />
+      ) : null}
+      {dialog?.kind === 'settings' ? (
+        <ContainerSettingsDialog
+          workspaceId={id}
+          node={dialog.node}
+          onClose={() => setDialog(undefined)}
+          onSaved={() => void workspace.reload(id)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -122,3 +122,59 @@ describe('workspace format v1 (FR-COL-1, FR-COL-4, FR-COL-5)', () => {
     expect(await ws.tree()).toEqual([]);
   });
 });
+
+describe('organizing (FR-COL-2, FR-COL-3)', () => {
+  it('renames, duplicates and moves, and resolves inherited headers and auth', async () => {
+    const ws = await Workspace.open(join(temp(), 'ws'), { create: true });
+    await ws.create('collection', '', 'Shop');
+    const shop = 'collections/shop';
+    await ws.write(`${shop}/collection.json`, {
+      pigeonlab: 1,
+      type: 'collection',
+      name: 'Shop',
+      auth: { type: 'bearer', token: 'outer' },
+      headers: [
+        { name: 'X-Team', value: 'shop' },
+        { name: 'Accept', value: 'text/plain' },
+      ],
+    });
+    await ws.create('folder', shop, 'Orders');
+    await ws.write(`${shop}/orders/folder.json`, {
+      pigeonlab: 1,
+      type: 'folder',
+      name: 'Orders',
+      headers: [{ name: 'accept', value: 'application/json' }],
+    });
+    const req = await ws.create('request', `${shop}/orders`, 'List orders');
+
+    expect(await ws.inherited(req.path)).toEqual({
+      headers: [
+        { name: 'X-Team', value: 'shop', from: 'Shop' },
+        { name: 'accept', value: 'application/json', from: 'Orders' },
+      ],
+      auth: { auth: { type: 'bearer', token: 'outer' }, from: 'Shop' },
+    });
+
+    const renamed = await ws.rename(req.path, 'All orders');
+    expect(renamed.path).toBe(`${shop}/orders/all-orders.request.json`);
+    expect((await ws.read(renamed.path)).data.name).toBe('All orders');
+
+    const folder = await ws.rename(`${shop}/orders`, 'Purchases');
+    expect(folder.path).toBe(`${shop}/purchases`);
+    expect((await ws.read(`${shop}/purchases/folder.json`)).data.name).toBe('Purchases');
+
+    const copy = await ws.duplicate(folder.path);
+    expect(copy.path).toBe(`${shop}/purchases-copy`);
+    expect((await ws.read(`${shop}/purchases-copy/all-orders.request.json`)).data.name).toBe('All orders');
+
+    const moved = await ws.move(`${shop}/purchases/all-orders.request.json`, shop);
+    expect(moved.path).toBe(`${shop}/all-orders.request.json`);
+    expect(await code(ws.move(folder.path, `${folder.path}`))).toBe('BAD_PATH');
+    expect(await code(ws.move(shop, `${shop}/purchases`))).toBe('BAD_PATH');
+    expect((await ws.tree())[0]?.children?.map((n) => n.name)).toEqual([
+      'Purchases',
+      'Purchases copy',
+      'All orders',
+    ]);
+  });
+});

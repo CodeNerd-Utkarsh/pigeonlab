@@ -1,3 +1,4 @@
+import type { WireRequest } from '../api/types.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sendViaServer } from '../api/client.js';
 import type { ResponseState } from '../components/ResponsePanel.js';
@@ -86,6 +87,11 @@ export function useRequestTabs(storage: Storage | undefined) {
     setState((s) => ({ ...s, drafts: s.drafts.map((d) => (d.id === id ? { ...d, ...fields } : d)) }));
   }, []);
 
+  /** Changes every tab at once, for example when files move on disk. */
+  const mapDrafts = useCallback((fn: (draft: RequestDraft) => RequestDraft) => {
+    setState((s) => ({ ...s, drafts: s.drafts.map(fn) }));
+  }, []);
+
   /** Replaces a tab's request, keeping the tab (for "load the disk version"). */
   const replace = useCallback((id: string, draft: RequestDraft) => {
     setState((s) => ({ ...s, drafts: s.drafts.map((d) => (d.id === id ? { ...draft, id } : d)) }));
@@ -105,21 +111,27 @@ export function useRequestTabs(storage: Storage | undefined) {
     });
   }, []);
 
-  const send = useCallback(async (draft: RequestDraft) => {
-    inFlight.current.get(draft.id)?.abort();
-    const controller = new AbortController();
-    inFlight.current.set(draft.id, controller);
-    setResponses((r) => ({ ...r, [draft.id]: { kind: 'sending', startedAt: Date.now() } }));
-    const result = await sendViaServer(toWire(draft), controller.signal);
-    if (inFlight.current.get(draft.id) !== controller) return; // a newer send replaced this one
-    inFlight.current.delete(draft.id);
-    setResponses((r) => ({
-      ...r,
-      [draft.id]: result.ok
-        ? { kind: 'done', response: result.response, id: Date.now() }
-        : { kind: 'failed', error: result.error },
-    }));
-  }, []);
+  /** Sends a tab's request. `prepare` can adjust it first, for example with inherited auth (FR-COL-3). */
+  const send = useCallback(
+    async (draft: RequestDraft, prepare?: (wire: WireRequest) => Promise<WireRequest>) => {
+      inFlight.current.get(draft.id)?.abort();
+      const controller = new AbortController();
+      inFlight.current.set(draft.id, controller);
+      setResponses((r) => ({ ...r, [draft.id]: { kind: 'sending', startedAt: Date.now() } }));
+      let wire = toWire(draft);
+      if (prepare) wire = await prepare(wire).catch(() => wire);
+      const result = await sendViaServer(wire, controller.signal);
+      if (inFlight.current.get(draft.id) !== controller) return; // a newer send replaced this one
+      inFlight.current.delete(draft.id);
+      setResponses((r) => ({
+        ...r,
+        [draft.id]: result.ok
+          ? { kind: 'done', response: result.response, id: Date.now() }
+          : { kind: 'failed', error: result.error },
+      }));
+    },
+    [],
+  );
 
   const cancel = useCallback((id: string) => inFlight.current.get(id)?.abort(), []);
 
@@ -132,6 +144,7 @@ export function useRequestTabs(storage: Storage | undefined) {
     select,
     patch,
     replace,
+    mapDrafts,
     close,
     send,
     cancel,
