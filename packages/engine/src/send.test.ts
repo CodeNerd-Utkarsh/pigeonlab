@@ -8,6 +8,8 @@ interface Echo {
   method: string;
   url: string;
   rawHeaders: string[];
+  /** The request body, base64. */
+  body: string;
 }
 
 let server: http.Server;
@@ -29,10 +31,19 @@ beforeAll(async () => {
       res.end('no coffee');
       return;
     }
-    const echo: Echo = { method: req.method ?? '', url: req.url ?? '', rawHeaders: req.rawHeaders };
-    const body = JSON.stringify(echo);
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) });
-    res.end(body);
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('end', () => {
+      const echo: Echo = {
+        method: req.method ?? '',
+        url: req.url ?? '',
+        rawHeaders: req.rawHeaders,
+        body: Buffer.concat(chunks).toString('base64'),
+      };
+      const body = JSON.stringify(echo);
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) });
+      res.end(body);
+    });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -198,6 +209,63 @@ describe('sendRequest', () => {
     expect(err).toBeInstanceOf(EngineError);
     expect((err as EngineError).code).toBe('REQUEST_FAILED');
     expect((err as EngineError).systemCode).toBe('ECONNREFUSED');
+  });
+
+  it('sends a JSON body with its Content-Type and length', async () => {
+    const res = await sendRequest({
+      method: 'POST',
+      url: base,
+      body: { type: 'raw', language: 'json', text: '{"name":"Pidge","emoji":"🐦"}' },
+    });
+    const echo = echoOf(res.body);
+    expect(Buffer.from(echo.body, 'base64').toString()).toBe('{"name":"Pidge","emoji":"🐦"}');
+    expect(received(echo, 'content-type')).toEqual(['application/json']);
+    expect(received(echo, 'content-length')).toEqual([
+      String(Buffer.byteLength('{"name":"Pidge","emoji":"🐦"}')),
+    ]);
+  });
+
+  it('sends a multipart form with a file that the server parses back', async () => {
+    const file = new Uint8Array([0, 10, 13, 45, 45, 255]); // includes CR, LF and "--"
+    const res = await sendRequest({
+      method: 'PUT',
+      url: base,
+      body: {
+        type: 'multipart',
+        fields: [
+          { kind: 'text', name: 'note', value: 'hi' },
+          { kind: 'file', name: 'upload', fileName: 'x.bin', data: file },
+        ],
+      },
+    });
+    const echo = echoOf(res.body);
+    const form = await new Response(Buffer.from(echo.body, 'base64'), {
+      headers: { 'content-type': received(echo, 'content-type')[0] ?? '' },
+    }).formData();
+    expect(form.get('note')).toBe('hi');
+    expect([...new Uint8Array(await (form.get('upload') as File).arrayBuffer())]).toEqual([...file]);
+  });
+
+  it('sends a body with GET and binary bytes unchanged', async () => {
+    const res = await sendRequest({
+      method: 'GET',
+      url: base,
+      body: { type: 'binary', data: new Uint8Array([255, 0, 128]) },
+    });
+    const echo = echoOf(res.body);
+    expect([...Buffer.from(echo.body, 'base64')]).toEqual([255, 0, 128]);
+    expect(received(echo, 'content-type')).toEqual(['application/octet-stream']);
+  });
+
+  it('sends a URL-encoded form', async () => {
+    const res = await sendRequest({
+      method: 'POST',
+      url: base,
+      body: { type: 'urlencoded', fields: [{ name: 'a b', value: 'c&d' }] },
+    });
+    const echo = echoOf(res.body);
+    expect(Buffer.from(echo.body, 'base64').toString()).toBe('a+b=c%26d');
+    expect(new URLSearchParams(Buffer.from(echo.body, 'base64').toString()).get('a b')).toBe('c&d');
   });
 
   it('rejects bad input before sending anything', async () => {

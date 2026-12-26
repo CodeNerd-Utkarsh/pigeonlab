@@ -101,6 +101,6 @@ export async function sendRequest(spec: RequestSpec, options: SendOptions): Prom
       },
     );
     req.on('error', fail);
-    req.end();
+    req.end(prepared.body);
   });
 }
