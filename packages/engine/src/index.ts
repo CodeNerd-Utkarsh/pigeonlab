@@ -14,12 +14,12 @@ export function defaultUserAgent(version: string = ENGINE_VERSION): string {
   return `PigeonLab/${version}`;
 }
 
-/** Sends a request (FR-REQ-1..5). The `User-Agent` defaults to `PigeonLab/<version>`. */
+/** Sends a request (FR-REQ-1..7). The `User-Agent` defaults to `PigeonLab/<version>`. */
 export async function sendRequest(
   spec: RequestSpec,
   options: Partial<SendOptions> = {},
 ): Promise<EngineResponse> {
-  return await send(spec, { userAgent: options.userAgent ?? defaultUserAgent() });
+  return await send(spec, { ...options, userAgent: options.userAgent ?? defaultUserAgent() });
 }
 
 export { authParts, type Auth, type AuthParts } from './auth.js';
@@ -43,4 +43,16 @@ export {
   type PreparedRequest,
   type RequestSpec,
 } from './request.js';
-export type { EngineResponse, SendOptions } from './send.js';
+export type { TlsInfo } from './connect.js';
+export { isRedirect, redirectRequest, redirectTarget } from './redirect.js';
+export type { EngineResponse, RedirectHop, ResponseHeaders, SendOptions, Timings } from './send.js';
+export {
+  DEFAULT_MAX_REDIRECTS,
+  bypassesProxy,
+  parseCaBundle,
+  proxyFor,
+  resolveSettings,
+  type ProxySetting,
+  type RequestSettings,
+  type ResolvedSettings,
+} from './settings.js';
