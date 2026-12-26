@@ -21,6 +21,8 @@ interface AppShellProps {
   request?: ReactNode;
   /** The response viewer. */
   response?: ReactNode;
+  /** Sidebar sections with real content, such as history. */
+  sidebarPanels?: Parameters<typeof Sidebar>[0]['panels'];
 }
 
 const THEME_LABEL: Record<ThemePreference, string> = { system: 'System', light: 'Light', dark: 'Dark' };
@@ -60,7 +62,7 @@ export function AppShell(props: AppShellProps) {
       </header>
 
       <div className={styles.body} ref={bodyRef}>
-        <Sidebar />
+        <Sidebar panels={props.sidebarPanels ?? {}} />
         <Splitter
           orientation="vertical"
           label="Resize sidebar"

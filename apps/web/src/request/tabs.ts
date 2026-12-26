@@ -73,8 +73,9 @@ export function useRequestTabs(storage: Storage | undefined) {
     setState((s) => ({ ...s, drafts: s.drafts.map((d) => (d.id === draft.id ? draft : d)) }));
   }, []);
 
-  const open = useCallback(() => {
-    const draft = newDraft();
+  /** Opens a new tab: blank, or with the given request (from history). */
+  const open = useCallback((from?: RequestDraft) => {
+    const draft = from ?? newDraft();
     setState((s) => ({ drafts: [...s.drafts, draft], activeId: draft.id }));
   }, []);
 

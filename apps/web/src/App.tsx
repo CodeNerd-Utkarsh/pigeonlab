@@ -13,6 +13,9 @@ import { RequestEditor } from './components/RequestEditor.js';
 import { RequestTabs } from './components/RequestTabs.js';
 import { ResponsePanel } from './components/ResponsePanel.js';
 import { useRequestTabs } from './request/tabs.js';
+import { history as historyApi, type HistoryList } from './api/client.js';
+import { HistoryPanel } from './components/HistoryPanel.js';
+import { fromWire } from './request/model.js';
 
 const storage = typeof window === 'undefined' ? undefined : window.localStorage;
 const darkQuery = () => window.matchMedia('(prefers-color-scheme: dark)');
@@ -62,7 +65,25 @@ export function App() {
   const cycleTheme = useCallback(() => setPreference((p) => nextPreference(p)), []);
   const tabs = useRequestTabs(storage);
   const sending = tabs.response.kind === 'sending';
-  const { active, send, cancel } = tabs;
+  const { active, cancel } = tabs;
+
+  // History lives on the server, in the user data folder (FR-HIS).
+  const [historyList, setHistoryList] = useState<HistoryList>();
+  const refreshHistory = useCallback(() => {
+    historyApi.list().then(setHistoryList, () => undefined);
+  }, []);
+  useEffect(() => {
+    if (connection === 'connected') refreshHistory();
+  }, [connection, refreshHistory]);
+  const tabsSend = tabs.send;
+  const send = useCallback(
+    async (draft: Parameters<typeof tabsSend>[0]) => {
+      await tabsSend(draft);
+      refreshHistory();
+    },
+    [tabsSend, refreshHistory],
+  );
+  const historyAction = (action: Promise<unknown>) => void action.then(refreshHistory, refreshHistory);
 
   // Ctrl/Cmd+Enter sends and Esc cancels, from anywhere in the app (FR-REQ-7).
   useEffect(() => {
@@ -92,7 +113,7 @@ export function App() {
           activeId={active.id}
           onSelect={tabs.select}
           onClose={tabs.close}
-          onNew={tabs.open}
+          onNew={() => tabs.open()}
         />
       }
       request={
@@ -106,6 +127,17 @@ export function App() {
         />
       }
       response={<ResponsePanel state={tabs.response} />}
+      sidebarPanels={{
+        history: (
+          <HistoryPanel
+            list={historyList}
+            onOpen={(entry) => tabs.open(fromWire(entry.request))}
+            onRemove={(id) => historyAction(historyApi.remove(id))}
+            onClear={() => historyAction(historyApi.clear())}
+            onLimit={(limit) => historyAction(historyApi.setLimit(limit))}
+          />
+        ),
+      }}
     />
   );
 }

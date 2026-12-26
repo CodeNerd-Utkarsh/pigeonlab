@@ -52,3 +52,46 @@ export async function sendViaServer(request: WireRequest, signal: AbortSignal): 
     };
   }
 }
+
+export interface HistoryEntry {
+  id: string;
+  sentAt: string;
+  method: string;
+  url: string;
+  status?: number;
+  statusText?: string;
+  error?: { code: string; message: string };
+  durationMs?: number;
+  size?: number;
+  request: WireRequest;
+}
+
+export interface HistoryList {
+  limit: number;
+  entries: HistoryEntry[];
+}
+
+/** Calls a JSON API route with the session token, retrying once if the server restarted. */
+async function api<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    headers: {
+      [TOKEN_HEADER]: await token(),
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  if (res.status === 401 && retry) {
+    tokenPromise = undefined;
+    return api<T>(method, path, body, false);
+  }
+  if (!res.ok) throw new Error(`The server answered ${res.status}.`);
+  return (await res.json()) as T;
+}
+
+export const history = {
+  list: () => api<HistoryList>('GET', '/api/history'),
+  remove: (id: string) => api<unknown>('DELETE', `/api/history/${encodeURIComponent(id)}`),
+  clear: () => api<unknown>('DELETE', '/api/history'),
+  setLimit: (limit: number) => api<unknown>('PUT', '/api/history/settings', { limit }),
+};

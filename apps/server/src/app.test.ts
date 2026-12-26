@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { buildApp } from './app.js';
+
+// Never touch the real user data folder from tests.
+process.env['PIGEONLAB_DATA_DIR'] = mkdtempSync(join(tmpdir(), 'pigeonlab-test-'));
 
 let app: FastifyInstance | undefined;
 afterEach(async () => {
@@ -94,5 +100,49 @@ describe('POST /api/send', () => {
     } finally {
       await new Promise((resolve) => target.close(resolve));
     }
+  });
+});
+
+describe('history (FR-HIS)', () => {
+  it('records sends without file bytes or URL credentials, and clears', async () => {
+    app = await buildApp({
+      webRoot: null,
+      token: 't',
+      dataDir: mkdtempSync(join(tmpdir(), 'pigeonlab-history-')),
+    });
+    const headers = { 'x-pigeonlab-token': 't' };
+    await app.inject({
+      method: 'POST',
+      url: '/api/send',
+      headers,
+      payload: {
+        method: 'post',
+        url: 'http://ada:secret@127.0.0.1:1/x',
+        body: { type: 'binary', dataBase64: Buffer.from('big file').toString('base64') },
+      },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50)); // recording happens after the reply
+    const list = (await app.inject({ url: '/api/history', headers })).json() as {
+      limit: number;
+      entries: {
+        method: string;
+        url: string;
+        error?: { code: string };
+        request: { body: { dataBase64: string } };
+      }[];
+    };
+    expect(list.limit).toBe(1000);
+    expect(list.entries[0]).toMatchObject({
+      method: 'POST',
+      url: 'http://127.0.0.1:1/x',
+      error: { code: 'REQUEST_FAILED' },
+    });
+    expect(list.entries[0]?.request.body.dataBase64).toBe('');
+    expect((await app.inject({ url: '/api/history' })).statusCode).toBe(401);
+
+    await app.inject({ method: 'DELETE', url: '/api/history', headers });
+    expect(
+      ((await app.inject({ url: '/api/history', headers })).json() as { entries: unknown[] }).entries,
+    ).toEqual([]);
   });
 });
