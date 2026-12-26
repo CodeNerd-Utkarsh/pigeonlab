@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import { ENGINE_VERSION } from '@pigeonlab/engine';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { originsFromEnv, registerSecurity } from './security.js';
+import { registerSend } from './send.js';
 
 /** Built UI, relative to `apps/server/dist` (or `src` under tsx). */
 const DEFAULT_WEB_ROOT = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -10,11 +12,21 @@ const DEFAULT_WEB_ROOT = fileURLToPath(new URL('../../web/dist', import.meta.url
 export interface AppOptions {
   /** Folder holding the built UI. Pass `null` to serve the API only. */
   webRoot?: string | null;
+  /** Session token; defaults to a random one. */
+  token?: string;
+  /** Extra allowed origins; defaults to `PIGEONLAB_ALLOWED_ORIGINS`. */
+  extraOrigins?: string[];
 }
 
 export async function buildApp(options: AppOptions = {}): Promise<FastifyInstance> {
   // Logging stays at `warn`: the server must never log request/response bodies or secrets (FR-SRV-4).
   const app = Fastify({ logger: { level: 'warn' } });
+
+  registerSecurity(app, {
+    ...(options.token ? { token: options.token } : {}),
+    extraOrigins: options.extraOrigins ?? originsFromEnv(),
+  });
+  registerSend(app);
 
   app.get('/api/health', async () => ({ ok: true, name: 'PigeonLab', engine: ENGINE_VERSION }));
 
