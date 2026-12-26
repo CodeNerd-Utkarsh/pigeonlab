@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import styles from './Sidebar.module.css';
 
 export type SidebarSection = 'collections' | 'history' | 'environments';
@@ -20,7 +20,7 @@ const SECTIONS: { id: SidebarSection; label: string; empty: string; hint: string
 ];
 
 /** Sidebar with ARIA tabs: arrow keys move between tabs, Home and End jump to the ends. */
-export function Sidebar() {
+export function Sidebar({ panels = {} }: { panels?: Partial<Record<SidebarSection, ReactNode>> }) {
   const [active, setActive] = useState<SidebarSection>('collections');
   const baseId = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -75,12 +75,14 @@ export function Sidebar() {
           id={`${baseId}-panel-${section.id}`}
           aria-labelledby={`${baseId}-tab-${section.id}`}
           hidden={active !== section.id}
-          className={styles.panel}
+          className={panels[section.id] ? styles.panelFull : styles.panel}
         >
-          <div className={styles.empty}>
-            <p className={styles.emptyTitle}>{section.empty}</p>
-            <p className={styles.emptyHint}>{section.hint}</p>
-          </div>
+          {panels[section.id] ?? (
+            <div className={styles.empty}>
+              <p className={styles.emptyTitle}>{section.empty}</p>
+              <p className={styles.emptyHint}>{section.hint}</p>
+            </div>
+          )}
         </div>
       ))}
     </nav>

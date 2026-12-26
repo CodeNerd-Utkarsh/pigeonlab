@@ -1,0 +1,567 @@
+/* Request editor, request tabs and response panel. Colours come from the theme tokens. */
+
+/* ---------- Request tabs (FR-REQ-8) ---------- */
+.tabbar {
+  display: flex;
+  align-items: stretch;
+  height: 36px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-sunken);
+}
+
+.tabs {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  max-width: 220px;
+  border-right: 1px solid var(--color-border);
+  border-top: 2px solid transparent;
+}
+
+.tabActive {
+  border-top-color: var(--color-accent);
+  background: var(--color-surface);
+}
+
+.tabButton {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.tabMethod {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.tabTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dirty {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+}
+
+.tabClose,
+.newTab,
+.iconButton {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tabClose {
+  width: 22px;
+  height: 22px;
+  margin-right: var(--space-1);
+}
+
+.newTab {
+  width: 36px;
+  font-size: 18px;
+}
+
+.tabClose:hover,
+.newTab:hover,
+.iconButton:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+/* Method colours, shared by the tab label and the method picker. */
+[data-method='GET'] {
+  --method-color: var(--color-success);
+}
+[data-method='POST'] {
+  --method-color: var(--color-warning);
+}
+[data-method='PUT'],
+[data-method='PATCH'] {
+  --method-color: var(--color-accent);
+}
+[data-method='DELETE'] {
+  --method-color: var(--color-danger);
+}
+[data-method='HEAD'],
+[data-method='OPTIONS'] {
+  --method-color: var(--color-sheen);
+}
+
+/* ---------- Editor ---------- */
+.editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.urlBar {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.method,
+.url,
+.input,
+.select {
+  height: 32px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-md);
+}
+
+.method {
+  width: 110px;
+  flex-shrink: 0;
+  padding: 0 var(--space-2);
+  font-family: var(--font-mono);
+  font-weight: var(--font-weight-semibold);
+}
+
+.method option {
+  color: var(--color-text);
+}
+
+/* After the shared input rule, so the method keeps its colour. */
+.method[data-method],
+.tabMethod {
+  color: var(--method-color, var(--color-text));
+}
+
+.methodInput {
+  color: var(--color-text);
+}
+
+.url {
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--space-3);
+  font-family: var(--font-mono);
+}
+
+.sendButton,
+.cancelButton {
+  min-width: 84px;
+  height: 32px;
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.sendButton {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.sendButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.cancelButton {
+  border-color: var(--color-danger);
+  background: transparent;
+  color: var(--color-danger);
+}
+
+.sections {
+  display: flex;
+  gap: var(--space-1);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.sectionTab {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 34px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-md);
+  cursor: pointer;
+}
+
+.sectionTab[aria-selected='true'] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.badge {
+  color: var(--color-accent);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.sectionBody {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* ---------- Key-value table ---------- */
+.table {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-3);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 24px minmax(120px, 1fr) auto minmax(140px, 1.6fr) 28px;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px 0;
+}
+
+.rowOff .input {
+  color: var(--color-text-subtle);
+  text-decoration: line-through;
+}
+
+.checkCell,
+.removeCell {
+  display: grid;
+  place-items: center;
+}
+
+.extraCell:empty {
+  display: none;
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 var(--space-2);
+  border-color: var(--color-border);
+}
+
+.input:hover,
+.select:hover {
+  border-color: var(--color-border-strong);
+}
+
+.iconButton {
+  width: 26px;
+  height: 26px;
+}
+
+/* ---------- Body, auth, settings ---------- */
+.bodyEditor {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.segmented {
+  display: flex;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.segment {
+  height: 28px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.segment:last-child {
+  border-right: 0;
+}
+
+.segment[aria-checked='true'] {
+  background: var(--color-accent-subtle);
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.select {
+  height: 28px;
+  padding: 0 var(--space-2);
+}
+
+.smallButton {
+  height: 28px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.smallButton:hover {
+  background: var(--color-surface-hover);
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.hint code {
+  font-family: var(--font-mono);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-4) var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.codeWrap {
+  flex: 1;
+  min-height: 160px;
+  border-top: 1px solid var(--color-border);
+  overflow: hidden;
+}
+
+.code {
+  height: 100%;
+}
+
+.padded {
+  padding: var(--space-3);
+}
+
+.filePicker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.fileName {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 520px;
+  padding: var(--space-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.fieldLabel {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.field .select {
+  height: 32px;
+  border-color: var(--color-border-strong);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.textarea {
+  height: 96px;
+  padding: var(--space-2);
+  resize: vertical;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-md);
+}
+
+.warning {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-warning);
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+/* ---------- Response ---------- */
+.placeholder {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-6);
+  text-align: center;
+}
+
+.placeholderTitle {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.dangerText {
+  color: var(--color-danger);
+}
+
+.errorCode {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+.response {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.responseMeta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--font-size-md);
+}
+
+.status {
+  font-family: var(--font-mono);
+  font-weight: var(--font-weight-semibold);
+}
+
+.status_good {
+  color: var(--color-success);
+}
+.status_info {
+  color: var(--color-accent);
+}
+.status_warn {
+  color: var(--color-warning);
+}
+.status_bad {
+  color: var(--color-danger);
+}
+
+.metaItem {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+.response .codeWrap {
+  border-top: 0;
+}
+
+.hints {
+  max-width: 520px;
+  margin: var(--space-3) 0 0;
+  padding-left: 20px;
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  line-height: 1.6;
+  text-align: left;
+}
+
+.errorDetails {
+  max-width: 520px;
+  margin-top: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.errorDetails summary {
+  cursor: pointer;
+}
+
+.errorDetails p {
+  margin: var(--space-1) 0 0;
+  word-break: break-word;
+}
