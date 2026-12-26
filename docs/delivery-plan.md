@@ -64,6 +64,8 @@ v2 milestones (scripts and tests, OpenAPI import, collection runner) are planned
 27. Performance check: 10 MB response, 1,000 requests. *NFR-PERF*
 28. E2E tests for the main flows. *NFR-TEST*
 29. README: install per OS, GIF, on-disk format; v1.0 release. *NFR-DOCS*
+30. UI polish with shadcn/ui (Tailwind v4 on the PigeonLab tokens): consistent controls, states and motion. *FR-UI-1, FR-UI-2, NFR-UI, NFR-A11Y*
+31. Back-fill unit, component and browser tests (JSONPlaceholder plus a local fallback); scripted README screenshots and GIFs. *NFR-TEST, NFR-DOCS*
 
 ## 3. Order
 
@@ -71,6 +73,8 @@ v2 milestones (scripts and tests, OpenAPI import, collection runner) are planned
 flowchart LR
   M0["M0 Foundations"] --> M1["M1 Send a request"] --> M2["M2 Organize"] --> M3["M3 Interop"] --> M4["M4 Polish + v1.0"]
 ```
+
+In M4, task 29 (README and v1.0 release) runs last, after 30 and 31, so the README shows the final UI.
 
 The install scripts (#5, #6) are in M0 on purpose: "anyone can clone and run it" is the core promise, so
 it is tested on every OS from the first week. The server's security (#11) lands with the first request
