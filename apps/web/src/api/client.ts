@@ -1,3 +1,4 @@
+import type { Inherited } from '@pigeonlab/engine/workspace';
 import type { WireError, WireRequest, WireResponse } from './types.js';
 
 const TOKEN_HEADER = 'X-PigeonLab-Token';
@@ -166,6 +167,14 @@ export const workspaces = {
       data,
     }),
   remove: (id: string, path: string) => api<{ fingerprint: string }>('DELETE', `${ws(id)}/entries`, { path }),
+  rename: (id: string, path: string, name: string) =>
+    api<{ path: string; revision?: string; fingerprint: string }>('POST', `${ws(id)}/rename`, { path, name }),
+  duplicate: (id: string, path: string) =>
+    api<{ path: string; fingerprint: string }>('POST', `${ws(id)}/duplicate`, { path }),
+  move: (id: string, path: string, parent: string) =>
+    api<{ path: string; fingerprint: string }>('POST', `${ws(id)}/move`, { path, parent }),
+  inherited: (id: string, path: string) =>
+    api<Inherited>('GET', `${ws(id)}/inherited?path=${encodeURIComponent(path)}`),
 };
 
 export const history = {

@@ -26,12 +26,18 @@ export interface WorkspaceFile {
   name: string;
 }
 
+/**
+ * Auth as stored. `inherit` (or no `auth` at all) takes the nearest collection or folder auth;
+ * `none` sends no credentials even if a parent has some (FR-COL-3).
+ */
+export type StoredAuth = Auth | { type: 'inherit' };
+
 /** Shared by collections and folders: inherited by the requests inside (FR-COL-3). */
-interface Container {
+export interface Container {
   pigeonlab: 1;
   name: string;
   description?: string;
-  auth?: Auth;
+  auth?: StoredAuth;
   headers?: KeyValue[];
 }
 
@@ -65,7 +71,7 @@ export interface RequestFile {
   params?: KeyValue[];
   headers?: KeyValue[];
   body?: StoredBody;
-  auth?: Auth;
+  auth?: StoredAuth;
   settings?: RequestSettings;
 }
 
@@ -153,4 +159,47 @@ export function uniqueName(base: string, taken: (candidate: string) => boolean, 
     const candidate = `${base}-${i}${suffix}`;
     if (!taken(candidate)) return candidate;
   }
+}
+
+export interface Inherited {
+  /** Enabled headers from the collection and folders, inner ones replacing outer ones by name. */
+  headers: (KeyValue & { from: string })[];
+  /** The nearest auth that is not `inherit`, if any. */
+  auth?: { auth: Auth; from: string };
+}
+
+/**
+ * What a request inherits from the collection and folders around it, outermost first (FR-COL-3).
+ * Header names compare case-insensitively.
+ */
+export function inheritFrom(chain: Pick<Container, 'name' | 'auth' | 'headers'>[]): Inherited {
+  const headers = new Map<string, KeyValue & { from: string }>();
+  let auth: Inherited['auth'];
+  for (const level of chain) {
+    for (const header of level.headers ?? []) {
+      if (header.enabled === false || !header.name.trim()) continue;
+      headers.set(header.name.toLowerCase(), { name: header.name, value: header.value, from: level.name });
+    }
+    if (level.auth && level.auth.type !== 'inherit') auth = { auth: level.auth, from: level.name };
+  }
+  return { headers: [...headers.values()], ...(auth ? { auth } : {}) };
+}
+
+/** Applies inherited headers and auth to a request's own (FR-COL-3). The request's own always win. */
+export function applyInherited<T extends { headers?: KeyValue[]; auth?: StoredAuth }>(
+  request: T,
+  inherited: Inherited,
+): Omit<T, 'auth'> & { headers: KeyValue[]; auth: Auth } {
+  const own = request.headers ?? [];
+  const ownNames = new Set(own.filter((h) => h.enabled !== false).map((h) => h.name.toLowerCase()));
+  const headers = [
+    ...inherited.headers
+      .filter((h) => !ownNames.has(h.name.toLowerCase()))
+      .map(({ name, value }) => ({ name, value })),
+    ...own,
+  ];
+  const ownAuth = request.auth;
+  const auth: Auth =
+    !ownAuth || ownAuth.type === 'inherit' ? (inherited.auth?.auth ?? { type: 'none' }) : ownAuth;
+  return { ...request, headers, auth };
 }

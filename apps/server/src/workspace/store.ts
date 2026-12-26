@@ -1,11 +1,24 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { lstat, mkdir, open, readFile, readdir, realpath, rename, rm, stat, unlink } from 'node:fs/promises';
+import {
+  cp,
+  lstat,
+  mkdir,
+  open,
+  readFile,
+  readdir,
+  realpath,
+  rename,
+  rm,
+  stat,
+  unlink,
+} from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import {
   COLLECTIONS_DIR,
   COLLECTION_FILE,
   FOLDER_FILE,
   FormatError,
+  inheritFrom,
   REQUEST_SUFFIX,
   WORKSPACE_FILE,
   parseFormatFile,
@@ -14,6 +27,8 @@ import {
   uniqueName,
   type CollectionFile,
   type FolderFile,
+  type Container,
+  type Inherited,
   type FormatFile,
   type RequestFile,
   type WorkspaceFile,
@@ -283,6 +298,168 @@ export class Workspace {
       names = new Set();
     }
     return (candidate) => names.has(candidate.toLowerCase());
+  }
+
+  /** Where a collection's or folder's metadata lives: `collection.json` at depth 2, else `folder.json`. */
+  private metaPath(dirSegments: string[]): string {
+    return [...dirSegments, dirSegments.length === 2 ? COLLECTION_FILE : FOLDER_FILE].join('/');
+  }
+
+  /** Reads a collection's or folder's metadata; a folder without `folder.json` gets a default one. */
+  private async readMeta(
+    dirSegments: string[],
+  ): Promise<{ path: string; revision: string | null; data: Container & { type: 'collection' | 'folder' } }> {
+    const path = this.metaPath(dirSegments);
+    try {
+      const read = await this.read(path);
+      return { path, revision: read.revision, data: read.data as CollectionFile | FolderFile };
+    } catch (err) {
+      if (err instanceof WorkspaceError && err.code === 'NOT_FOUND' && dirSegments.length > 2) {
+        return {
+          path,
+          revision: null,
+          data: { pigeonlab: 1, type: 'folder', name: dirSegments.at(-1) ?? 'Folder' },
+        };
+      }
+      throw err;
+    }
+  }
+
+  /** Checks that a path is a collection or folder directory and returns its segments. */
+  private async containerDir(path: string): Promise<string[]> {
+    const segments = pathSegments(path);
+    if (segments[0] !== COLLECTIONS_DIR || segments.length < 2) {
+      throw new WorkspaceError('BAD_PATH', 'Not a collection or folder.');
+    }
+    const full = await resolveInside(this.root, path);
+    let info;
+    try {
+      info = await lstat(full);
+    } catch {
+      throw new WorkspaceError('NOT_FOUND', `${path} was not found.`);
+    }
+    if (!info.isDirectory()) throw new WorkspaceError('BAD_PATH', 'Not a collection or folder.');
+    if (segments.length === 2 && !(await exists(join(full, COLLECTION_FILE)))) {
+      throw new WorkspaceError('BAD_PATH', 'Not a collection.');
+    }
+    return segments;
+  }
+
+  /**
+   * Renames a collection, folder or request: the name inside its file and its file or folder name
+   * (FR-COL-2). Returns the new path; requests in a renamed folder move with it.
+   */
+  async rename(path: string, name: string): Promise<{ path: string; revision?: string }> {
+    const clean = typeof name === 'string' ? name.trim() : '';
+    if (!clean) throw new WorkspaceError('BAD_FORMAT', 'A name is required.');
+    const segments = pathSegments(path);
+
+    if (kindOf(segments) === 'request') {
+      const read = await this.read(path);
+      const dir = segments.slice(0, -1);
+      const current = segments.at(-1) ?? '';
+      const base = slugify(clean, 'request');
+      const taken = await this.namesIn(await resolveInside(this.root, dir.join('/')));
+      const file =
+        `${base}${REQUEST_SUFFIX}`.toLowerCase() === current.toLowerCase()
+          ? current
+          : uniqueName(base, taken, REQUEST_SUFFIX);
+      const to = [...dir, file].join('/');
+      if (to !== path) {
+        await rename(await resolveInside(this.root, path), await resolveInside(this.root, to));
+      }
+      // The name lives in the file, so its revision changes: open tabs need the new one.
+      const { revision } = await this.write(to, { ...read.data, name: clean });
+      return { path: to, revision };
+    }
+
+    const dir = await this.containerDir(path);
+    const meta = await this.readMeta(dir);
+    const parent = dir.slice(0, -1);
+    const current = dir.at(-1) ?? '';
+    const base = slugify(clean, dir.length === 2 ? 'collection' : 'folder');
+    const taken = await this.namesIn(await resolveInside(this.root, parent.join('/')));
+    const slug = base.toLowerCase() === current.toLowerCase() ? current : uniqueName(base, taken);
+    const to = [...parent, slug].join('/');
+    if (to !== path) await rename(await resolveInside(this.root, path), await resolveInside(this.root, to));
+    await this.write(this.metaPath([...parent, slug]), { ...meta.data, name: clean });
+    return { path: to };
+  }
+
+  /** Copies a request, folder or collection next to itself, named "<name> copy" (FR-COL-2). */
+  async duplicate(path: string): Promise<{ path: string }> {
+    const segments = pathSegments(path);
+    if (kindOf(segments) === 'request') {
+      const read = await this.read(path);
+      const created = await this.create(
+        'request',
+        segments.slice(0, -1).join('/'),
+        `${read.data.name} copy`,
+        read.data as RequestFile,
+      );
+      return { path: created.path };
+    }
+    const dir = await this.containerDir(path);
+    const meta = await this.readMeta(dir);
+    const parent = dir.slice(0, -1);
+    const name = `${meta.data.name} copy`;
+    const slug = uniqueName(
+      slugify(name),
+      await this.namesIn(await resolveInside(this.root, parent.join('/'))),
+    );
+    const to = [...parent, slug].join('/');
+    await cp(await resolveInside(this.root, path), await resolveInside(this.root, to), {
+      recursive: true,
+      errorOnExist: true,
+      force: false,
+      // Never copy links: they could point outside the workspace.
+      filter: async (source) => !(await lstat(source)).isSymbolicLink(),
+    });
+    await this.write(this.metaPath([...parent, slug]), { ...meta.data, name });
+    return { path: to };
+  }
+
+  /** Moves a request or folder into another collection or folder (FR-COL-2, drag and drop). */
+  async move(path: string, parentPath: string): Promise<{ path: string }> {
+    const segments = pathSegments(path);
+    const isRequest = kindOf(segments) === 'request';
+    if (!isRequest) {
+      const dir = await this.containerDir(path);
+      if (dir.length === 2) throw new WorkspaceError('BAD_PATH', 'Collections cannot be moved into others.');
+    }
+    const target = await this.containerDir(parentPath);
+    if (parentPath === path || parentPath.startsWith(`${path}/`)) {
+      throw new WorkspaceError('BAD_PATH', 'A folder cannot move into itself.');
+    }
+    if (target.length + (isRequest ? 0 : 1) > MAX_DEPTH)
+      throw new WorkspaceError('BAD_PATH', 'Folders are nested too deeply.');
+    const current = segments.at(-1) ?? '';
+    if (segments.slice(0, -1).join('/') === parentPath) return { path }; // already there
+    const taken = await this.namesIn(await resolveInside(this.root, parentPath));
+    const name = isRequest
+      ? uniqueName(current.slice(0, -REQUEST_SUFFIX.length), taken, REQUEST_SUFFIX)
+      : uniqueName(current, taken);
+    const to = `${parentPath}/${name}`;
+    await rename(await resolveInside(this.root, path), await resolveInside(this.root, to));
+    return { path: to };
+  }
+
+  /** The headers and auth a request (or a folder) gets from the collection and folders around it (FR-COL-3). */
+  async inherited(path: string): Promise<Inherited> {
+    const segments = pathSegments(path);
+    if (segments[0] !== COLLECTIONS_DIR || segments.length < 2)
+      throw new WorkspaceError('BAD_PATH', 'Not inside a collection.');
+    // The containers above `path` (a request file or a folder), from the collection inwards.
+    const last = segments.length - 1;
+    const chain: Container[] = [];
+    for (let depth = 2; depth <= last; depth++) {
+      try {
+        chain.push((await this.readMeta(segments.slice(0, depth))).data);
+      } catch (err) {
+        if (!(err instanceof WorkspaceError && err.code === 'NOT_FOUND')) throw err;
+      }
+    }
+    return inheritFrom(chain);
   }
 
   /** Deletes a request file, or a collection or folder directory with everything in it. */

@@ -17,7 +17,8 @@ import { history as historyApi, type HistoryList } from './api/client.js';
 import { HistoryPanel } from './components/HistoryPanel.js';
 import { fromRequestFile, fromWire, tabTitle, toRequestFile, type RequestDraft } from './request/model.js';
 import { ApiError, workspaces } from './api/client.js';
-import type { RequestFile } from './api/types.js';
+import type { RequestFile, WireRequest } from './api/types.js';
+import { applyInherited, type Inherited } from '@pigeonlab/engine/workspace';
 import { CollectionsPanel } from './components/CollectionsPanel.js';
 import { ConflictBar, SaveDialog } from './components/SaveDialog.js';
 import { useWorkspace } from './workspace/useWorkspace.js';
@@ -80,22 +81,89 @@ export function App() {
   useEffect(() => {
     if (connection === 'connected') refreshHistory();
   }, [connection, refreshHistory]);
+  // Workspaces: open a folder, browse it, save requests into it (FR-COL-1, FR-COL-4, FR-COL-5).
+  const workspace = useWorkspace(connection === 'connected', storage);
+  const workspaceId = workspace.info?.id;
+
   const tabsSend = tabs.send;
   const send = useCallback(
     async (draft: Parameters<typeof tabsSend>[0]) => {
-      await tabsSend(draft);
+      const source = draft.source;
+      // A saved request gets the headers and auth of its collection and folders (FR-COL-3).
+      const prepare =
+        source && source.workspaceId === workspaceId
+          ? async (wire: WireRequest) => {
+              const inherited = await workspaces.inherited(source.workspaceId, source.path);
+              const { auth, ...rest } = wire;
+              const own =
+                draft.auth.mode === 'inherit'
+                  ? { type: 'inherit' as const }
+                  : (auth ?? { type: 'none' as const });
+              return applyInherited({ ...rest, auth: own }, inherited);
+            }
+          : undefined;
+      await tabsSend(draft, prepare);
       refreshHistory();
     },
-    [tabsSend, refreshHistory],
+    [tabsSend, refreshHistory, workspaceId],
   );
   const historyAction = (action: Promise<unknown>) => void action.then(refreshHistory, refreshHistory);
 
-  // Workspaces: open a folder, browse it, save requests into it (FR-COL-1, FR-COL-4, FR-COL-5).
-  const workspace = useWorkspace(connection === 'connected', storage);
   const [saveFor, setSaveFor] = useState<string>();
   const [conflict, setConflict] = useState<{ draftId: string; deleted: boolean }>();
-  const { patch, replace, open: openTab, select } = tabs;
-  const workspaceId = workspace.info?.id;
+  const { patch, replace, open: openTab, select, mapDrafts } = tabs;
+
+  // What the active saved request inherits, shown in its Headers and Auth tabs (FR-COL-3).
+  const [inherited, setInherited] = useState<{ key: string; value: Inherited }>();
+  const activeSource = active.source?.workspaceId === workspaceId ? active.source : undefined;
+  const inheritKey = activeSource ? `${activeSource.workspaceId}:${activeSource.path}` : '';
+  const tree = workspace.tree;
+  useEffect(() => {
+    if (!activeSource) return;
+    let cancelled = false;
+    workspaces.inherited(activeSource.workspaceId, activeSource.path).then(
+      (value) => {
+        if (!cancelled) setInherited({ key: inheritKey, value });
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+    // Refetch when the tree reloads too: a collection's settings may have changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inheritKey, tree]);
+
+  /** Tabs follow a renamed or moved file or folder (FR-COL-2). */
+  const followPath = useCallback(
+    (from: string, to: string, renamed?: { name: string; revision: string }) =>
+      mapDrafts((d) => {
+        const s = d.source;
+        if (!s || s.workspaceId !== workspaceId) return d;
+        if (s.path === from) {
+          return renamed
+            ? { ...d, name: renamed.name, source: { ...s, path: to, revision: renamed.revision } }
+            : { ...d, source: { ...s, path: to } };
+        }
+        if (s.path.startsWith(`${from}/`))
+          return { ...d, source: { ...s, path: to + s.path.slice(from.length) } };
+        return d;
+      }),
+    [mapDrafts, workspaceId],
+  );
+
+  /** Tabs of deleted requests stay open, unsaved, so nothing typed is lost. */
+  const forgetPath = useCallback(
+    (path: string) =>
+      mapDrafts((d) => {
+        const s = d.source;
+        if (!s || s.workspaceId !== workspaceId || (s.path !== path && !s.path.startsWith(`${path}/`)))
+          return d;
+        const { source: _gone, ...rest } = d;
+        return { ...rest, dirty: true };
+      }),
+    [mapDrafts, workspaceId],
+  );
   const { mutate } = workspace;
 
   const writeBack = useCallback(
@@ -239,6 +307,7 @@ export function App() {
             onSend={() => void send(active)}
             onCancel={() => cancel(active.id)}
             onSave={() => save(active)}
+            inherited={inheritKey && inherited?.key === inheritKey ? inherited.value : undefined}
           />
         </>
       }
@@ -247,6 +316,8 @@ export function App() {
         collections: (
           <CollectionsPanel
             workspace={workspace}
+            onPathChange={followPath}
+            onRemoved={forgetPath}
             onOpenRequest={openRequest}
             activePath={active.source?.workspaceId === workspaceId ? active.source?.path : undefined}
           />

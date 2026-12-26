@@ -581,3 +581,42 @@
 .saveButton:hover {
   background: var(--color-surface-hover);
 }
+
+.inherited {
+  margin: var(--space-4) var(--space-3) 0;
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--color-border);
+}
+
+.inheritedTitle {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.inheritedTable {
+  border-collapse: collapse;
+  font-size: var(--font-size-md);
+}
+
+.inheritedTable td {
+  padding: 3px var(--space-4) 3px 0;
+}
+
+.inheritedName,
+.inheritedValue {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+.inheritedFrom {
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-sm);
+}
+
+.overridden .inheritedName,
+.overridden .inheritedValue {
+  text-decoration: line-through;
+}
