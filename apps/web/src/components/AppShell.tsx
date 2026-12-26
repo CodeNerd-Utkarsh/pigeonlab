@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { SIDEBAR, SPLIT, clampShare, clampSidebar, type Layout } from '../layout/layout.js';
 import type { ThemePreference } from '../theme/theme.js';
 import { Logo } from './Logo.js';
@@ -15,6 +15,12 @@ interface AppShellProps {
   onCycleTheme: () => void;
   connection: ConnectionState;
   engineVersion?: string | undefined;
+  /** Open request tabs. */
+  tabs?: ReactNode;
+  /** The request editor. */
+  request?: ReactNode;
+  /** The response viewer. */
+  response?: ReactNode;
 }
 
 const THEME_LABEL: Record<ThemePreference, string> = { system: 'System', light: 'Light', dark: 'Dark' };
@@ -69,15 +75,12 @@ export function AppShell(props: AppShellProps) {
 
         <main className={`${styles.work} ${beside ? styles.beside : styles.below}`} ref={workRef}>
           <section className={styles.request} style={{ flexBasis: sharePercent }} aria-label="Request">
-            <div className={styles.tabbar} role="tablist" aria-label="Open requests">
-              <button type="button" role="tab" aria-selected="true" className={styles.requestTab}>
-                Untitled request
-              </button>
-            </div>
-            <div className={styles.placeholder}>
-              <p className={styles.placeholderTitle}>New request</p>
-              <p className={styles.muted}>The request editor arrives in the next milestone.</p>
-            </div>
+            {props.tabs}
+            {props.request ?? (
+              <div className={styles.placeholder}>
+                <p className={styles.placeholderTitle}>New request</p>
+              </div>
+            )}
           </section>
 
           <Splitter
@@ -98,13 +101,7 @@ export function AppShell(props: AppShellProps) {
 
           <section className={styles.response} aria-label="Response">
             <div className={styles.panelHeader}>Response</div>
-            <div className={styles.placeholder}>
-              <p className={styles.placeholderTitle}>No response yet</p>
-              <p className={styles.muted}>
-                Send a request with <kbd className={styles.kbd}>Ctrl</kbd>/<kbd className={styles.kbd}>⌘</kbd>{' '}
-                + <kbd className={styles.kbd}>Enter</kbd> to see the response here.
-              </p>
-            </div>
+            {props.response}
           </section>
         </main>
       </div>

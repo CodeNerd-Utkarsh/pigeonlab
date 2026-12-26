@@ -1,0 +1,65 @@
+import { tabTitle, type RequestDraft } from '../request/model.js';
+import styles from './Editor.module.css';
+
+interface RequestTabsProps {
+  drafts: RequestDraft[];
+  activeId: string;
+  onSelect: (id: string) => void;
+  onClose: (id: string) => void;
+  onNew: () => void;
+}
+
+/** Open requests as tabs, with a dot for unsaved changes (FR-REQ-8). */
+export function RequestTabs({ drafts, activeId, onSelect, onClose, onNew }: RequestTabsProps) {
+  return (
+    <div className={styles.tabbar}>
+      <div className={styles.tabs} role="tablist" aria-label="Open requests">
+        {drafts.map((draft) => {
+          const title = tabTitle(draft);
+          const selected = draft.id === activeId;
+          return (
+            <div key={draft.id} className={`${styles.tab} ${selected ? styles.tabActive : ''}`}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                className={styles.tabButton}
+                onClick={() => onSelect(draft.id)}
+                onAuxClick={(e) => {
+                  if (e.button === 1) onClose(draft.id); // middle click closes
+                }}
+                title={draft.url || title}
+              >
+                <span className={styles.tabMethod} data-method={draft.method}>
+                  {draft.method || '?'}
+                </span>
+                <span className={styles.tabTitle}>{title}</span>
+                {draft.dirty ? (
+                  <span className={styles.dirty} aria-label="Unsaved changes" title="Unsaved changes" />
+                ) : null}
+              </button>
+              <button
+                type="button"
+                className={styles.tabClose}
+                aria-label={`Close ${title}`}
+                title="Close"
+                onClick={() => onClose(draft.id)}
+              >
+                ×
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        className={styles.newTab}
+        onClick={onNew}
+        aria-label="New request"
+        title="New request"
+      >
+        +
+      </button>
+    </div>
+  );
+}

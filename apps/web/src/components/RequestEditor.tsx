@@ -1,0 +1,177 @@
+import { useMemo, useState } from 'react';
+import { METHODS, type RequestDraft, type Row } from '../request/model.js';
+import { parseQuery, withQuery } from '../request/query.js';
+import { AuthEditor, SettingsEditor } from './AuthSettings.js';
+import { BodyEditor } from './BodyEditor.js';
+import { KeyValueTable } from './KeyValueTable.js';
+import styles from './Editor.module.css';
+
+type Section = 'params' | 'headers' | 'body' | 'auth' | 'settings';
+
+/** Common request headers for name autocomplete (FR-REQ-3). */
+const HEADER_NAMES = [
+  'Accept',
+  'Accept-Encoding',
+  'Accept-Language',
+  'Authorization',
+  'Cache-Control',
+  'Content-Type',
+  'Cookie',
+  'If-Match',
+  'If-Modified-Since',
+  'If-None-Match',
+  'Origin',
+  'Pragma',
+  'Range',
+  'Referer',
+  'User-Agent',
+  'X-API-Key',
+  'X-Correlation-ID',
+  'X-Request-ID',
+  'X-Requested-With',
+] as const;
+
+interface RequestEditorProps {
+  draft: RequestDraft;
+  onChange: (draft: RequestDraft) => void;
+  sending: boolean;
+  onSend: () => void;
+  onCancel: () => void;
+}
+
+/** Method, URL, send, and the Params, Headers, Body, Auth and Settings tabs (FR-REQ-1..7). */
+export function RequestEditor({ draft, onChange, sending, onSend, onCancel }: RequestEditorProps) {
+  const [section, setSection] = useState<Section>('params');
+  const [customMethod, setCustomMethod] = useState(!(METHODS as readonly string[]).includes(draft.method));
+  const edit = (patch: Partial<RequestDraft>) => onChange({ ...draft, ...patch, dirty: true });
+
+  // Enabled params come from the URL; disabled ones are kept beside it. Ids are reused by position so the
+  // inputs keep focus while the URL is re-read on every keystroke.
+  const [paramIds, setParamIds] = useState<Row[]>([]);
+  const enabledParams = useMemo(() => parseQuery(draft.url, paramIds), [draft.url, paramIds]);
+  const paramRows: Row[] = [...enabledParams, ...draft.disabledParams];
+  const setParams = (rows: Row[]) => {
+    setParamIds(rows.filter((row) => row.enabled));
+    edit({
+      url: withQuery(
+        draft.url,
+        rows.filter((row) => row.enabled),
+      ),
+      disabledParams: rows.filter((row) => !row.enabled),
+    });
+  };
+
+  const count = (rows: Row[]) => rows.filter((row) => row.enabled && row.name.trim()).length;
+  const sections: { id: Section; label: string; badge?: number | string | undefined }[] = [
+    { id: 'params', label: 'Params', badge: count(enabledParams) },
+    { id: 'headers', label: 'Headers', badge: count(draft.headers) },
+    { id: 'body', label: 'Body', badge: draft.body.mode === 'none' ? undefined : '●' },
+    { id: 'auth', label: 'Auth', badge: draft.auth.mode === 'none' ? undefined : '●' },
+    { id: 'settings', label: 'Settings' },
+  ];
+
+  return (
+    <div className={styles.editor}>
+      <form
+        className={styles.urlBar}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (sending) onCancel();
+          else onSend();
+        }}
+      >
+        {customMethod ? (
+          <input
+            className={`${styles.method} ${styles.methodInput}`}
+            value={draft.method}
+            aria-label="Custom method"
+            spellCheck={false}
+            autoFocus
+            onChange={(e) => edit({ method: e.target.value.toUpperCase() })}
+            onBlur={() => {
+              if (!draft.method.trim()) {
+                setCustomMethod(false);
+                edit({ method: 'GET' });
+              }
+            }}
+          />
+        ) : (
+          <select
+            className={styles.method}
+            value={draft.method}
+            aria-label="Method"
+            data-method={draft.method}
+            onChange={(e) => {
+              if (e.target.value === '__custom') {
+                setCustomMethod(true);
+                edit({ method: '' });
+              } else {
+                edit({ method: e.target.value });
+              }
+            }}
+          >
+            {METHODS.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+            <option value="__custom">Custom…</option>
+          </select>
+        )}
+        <input
+          className={styles.url}
+          value={draft.url}
+          placeholder="https://api.example.com/v1/items"
+          aria-label="URL"
+          spellCheck={false}
+          autoComplete="off"
+          onChange={(e) => edit({ url: e.target.value })}
+        />
+        <button
+          type="submit"
+          className={sending ? styles.cancelButton : styles.sendButton}
+          disabled={!sending && draft.url.trim() === ''}
+          title={sending ? 'Cancel (Esc)' : 'Send (Ctrl/⌘ + Enter)'}
+        >
+          {sending ? 'Cancel' : 'Send'}
+        </button>
+      </form>
+
+      <div className={styles.sections} role="tablist" aria-label="Request parts">
+        {sections.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            role="tab"
+            aria-selected={section === s.id}
+            className={styles.sectionTab}
+            onClick={() => setSection(s.id)}
+          >
+            {s.label}
+            {s.badge ? <span className={styles.badge}>{s.badge}</span> : null}
+          </button>
+        ))}
+      </div>
+
+      <div className={styles.sectionBody} role="tabpanel">
+        {section === 'params' ? (
+          <KeyValueTable label="Query params" rows={paramRows} create={(row) => row} onChange={setParams} />
+        ) : null}
+        {section === 'headers' ? (
+          <KeyValueTable
+            label="Headers"
+            rows={draft.headers}
+            create={(row) => row}
+            onChange={(headers) => edit({ headers })}
+            nameSuggestions={HEADER_NAMES}
+          />
+        ) : null}
+        {section === 'body' ? <BodyEditor body={draft.body} onChange={(body) => edit({ body })} /> : null}
+        {section === 'auth' ? <AuthEditor auth={draft.auth} onChange={(auth) => edit({ auth })} /> : null}
+        {section === 'settings' ? (
+          <SettingsEditor settings={draft.settings} onChange={(settings) => edit({ settings })} />
+        ) : null}
+      </div>
+    </div>
+  );
+}
