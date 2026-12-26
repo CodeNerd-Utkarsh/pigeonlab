@@ -1,3 +1,4 @@
+import type { VariableLevel } from '@pigeonlab/engine/variables';
 import type { Inherited } from '@pigeonlab/engine/workspace';
 import type { WireError, WireRequest, WireResponse } from './types.js';
 
@@ -126,6 +127,12 @@ export interface TreeNode {
   children?: TreeNode[];
 }
 
+export interface EnvironmentInfo {
+  path: string;
+  name: string;
+  error?: string;
+}
+
 export interface RecentWorkspace {
   path: string;
   name: string;
@@ -146,7 +153,17 @@ export const workspaces = {
   close: (id: string) => api<unknown>('POST', `${ws(id)}/close`, {}),
   forget: (path: string) => api<unknown>('DELETE', '/api/workspaces/recent', { path }),
   tree: (id: string) =>
-    api<{ workspace: WorkspaceInfo; fingerprint: string; collections: TreeNode[] }>('GET', `${ws(id)}/tree`),
+    api<{
+      workspace: WorkspaceInfo;
+      fingerprint: string;
+      collections: TreeNode[];
+      environments: EnvironmentInfo[];
+    }>('GET', `${ws(id)}/tree`),
+  variables: (id: string, path: string, environment?: string) =>
+    api<{ levels: VariableLevel[] }>(
+      'GET',
+      `${ws(id)}/variables?path=${encodeURIComponent(path)}${environment ? `&environment=${encodeURIComponent(environment)}` : ''}`,
+    ),
   fingerprint: (id: string) => api<{ fingerprint: string }>('GET', `${ws(id)}/fingerprint`),
   read: <T>(id: string, path: string) =>
     api<{ path: string; revision: string; data: T }>(
@@ -159,7 +176,13 @@ export const workspaces = {
       data,
       ...(baseRevision === undefined ? {} : { baseRevision }),
     }),
-  create: (id: string, type: TreeNode['type'], parent: string, name: string, data?: unknown) =>
+  create: (
+    id: string,
+    type: TreeNode['type'] | 'environment',
+    parent: string,
+    name: string,
+    data?: unknown,
+  ) =>
     api<{ path: string; revision: string; fingerprint: string }>('POST', `${ws(id)}/entries`, {
       type,
       parent,

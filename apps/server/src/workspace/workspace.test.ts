@@ -178,3 +178,41 @@ describe('organizing (FR-COL-2, FR-COL-3)', () => {
     ]);
   });
 });
+
+describe('environments and variables (FR-ENV-1, FR-ENV-2)', () => {
+  it('stores environments as files and returns the variable levels for a request', async () => {
+    const ws = await Workspace.open(join(temp(), 'ws'), { create: true });
+    const staging = await ws.create('environment', '', 'Staging', {
+      variables: [{ name: 'host', value: 'staging.example' }],
+    });
+    await ws.create('environment', '', 'Local');
+    expect(staging.path).toBe('environments/staging.env.json');
+    expect((await ws.environments()).map((e) => e.name)).toEqual(['Local', 'Staging']);
+
+    const read = await ws.read('pigeonlab.json');
+    await ws.write(
+      'pigeonlab.json',
+      { ...read.data, variables: [{ name: 'host', value: 'global.example' }] },
+      read.revision,
+    );
+    await ws.create('collection', '', 'Shop');
+    await ws.write('collections/shop/collection.json', {
+      pigeonlab: 1,
+      type: 'collection',
+      name: 'Shop',
+      variables: [{ name: 'token', value: 'abc' }],
+    });
+    const req = await ws.create('request', 'collections/shop', 'List');
+    expect(await ws.variables(req.path, staging.path)).toEqual([
+      { scope: 'global', name: 'Globals', variables: [{ name: 'host', value: 'global.example' }] },
+      { scope: 'environment', name: 'Staging', variables: [{ name: 'host', value: 'staging.example' }] },
+      { scope: 'collection', name: 'Shop', variables: [{ name: 'token', value: 'abc' }] },
+    ]);
+    expect(await code(ws.variables('', 'collections/shop/collection.json'))).toBe('BAD_PATH');
+
+    expect((await ws.rename(staging.path, 'Stage')).path).toBe('environments/stage.env.json');
+    expect((await ws.duplicate('environments/stage.env.json')).path).toBe('environments/stage-copy.env.json');
+    await ws.remove('environments/stage.env.json');
+    expect((await ws.environments()).map((e) => e.name)).toEqual(['Local', 'Stage copy']);
+  });
+});

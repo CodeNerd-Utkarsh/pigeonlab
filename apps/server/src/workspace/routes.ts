@@ -107,8 +107,9 @@ export function registerWorkspaces(app: FastifyInstance, options: { dataDir: str
   app.get<{ Params: { id: string } }>('/api/workspaces/:id/tree', async (request, reply) => {
     try {
       const workspace = get(request.params.id);
-      const [fingerprint, collections] = [await workspace.fingerprint(), await workspace.tree()];
-      return { workspace: workspace.info(), fingerprint, collections };
+      const fingerprint = await workspace.fingerprint();
+      const [collections, environments] = [await workspace.tree(), await workspace.environments()];
+      return { workspace: workspace.info(), fingerprint, collections, environments };
     } catch (err) {
       return sendError(reply, err);
     }
@@ -156,8 +157,8 @@ export function registerWorkspaces(app: FastifyInstance, options: { dataDir: str
     try {
       const workspace = get(request.params.id);
       const { type, parent, name, data } = request.body ?? {};
-      if (type !== 'collection' && type !== 'folder' && type !== 'request') {
-        throw new WorkspaceError('BAD_FORMAT', 'type must be collection, folder or request.');
+      if (type !== 'collection' && type !== 'folder' && type !== 'request' && type !== 'environment') {
+        throw new WorkspaceError('BAD_FORMAT', 'type must be collection, folder, request or environment.');
       }
       const created = await workspace.create(
         type,
@@ -202,6 +203,18 @@ export function registerWorkspaces(app: FastifyInstance, options: { dataDir: str
   app.post<{ Params: { id: string } }>(
     '/api/workspaces/:id/move',
     entryAction((w, b) => w.move(String(b['path'] ?? ''), String(b['parent'] ?? ''))),
+  );
+
+  app.get<{ Params: { id: string }; Querystring: { path?: string; environment?: string } }>(
+    '/api/workspaces/:id/variables',
+    async (request, reply) => {
+      try {
+        const { path, environment } = request.query;
+        return { levels: await get(request.params.id).variables(path ?? '', environment || undefined) };
+      } catch (err) {
+        return sendError(reply, err);
+      }
+    },
   );
 
   app.get<{ Params: { id: string }; Querystring: { path?: string } }>(

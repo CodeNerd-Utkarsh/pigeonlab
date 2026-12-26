@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Container } from '@pigeonlab/engine/workspace';
 import { ApiError, workspaces, type TreeNode } from '../api/client.js';
-import { authStateFrom, newId, storedAuthFrom, type Row } from '../request/model.js';
+import { authStateFrom, pairsFromRows, rowsFromPairs, storedAuthFrom, type Row } from '../request/model.js';
 import { containers } from '../workspace/useWorkspace.js';
 import { AuthEditor } from './AuthSettings.js';
 import { KeyValueTable } from './KeyValueTable.js';
@@ -177,6 +177,11 @@ export function MoveDialog({
   );
 }
 
+const countLabel = (rows: Row[]) => {
+  const n = rows.filter((r) => r.name.trim()).length;
+  return n ? ` ${n}` : '';
+};
+
 const metaPathOf = (node: TreeNode) =>
   `${node.path}/${node.type === 'collection' ? 'collection.json' : 'folder.json'}`;
 
@@ -196,7 +201,8 @@ export function ContainerSettingsDialog({
   const [loaded, setLoaded] = useState<{ revision: string | null; data: Container & { type: string } }>();
   const [auth, setAuth] = useState(() => authStateFrom(undefined, isCollection ? 'none' : 'inherit'));
   const [headers, setHeaders] = useState<Row[]>([]);
-  const [tab, setTab] = useState<'auth' | 'headers'>('auth');
+  const [variables, setVariables] = useState<Row[]>([]);
+  const [tab, setTab] = useState<'auth' | 'headers' | 'variables'>('auth');
   const [error, setError] = useState<string>();
 
   useEffect(() => {
@@ -206,14 +212,8 @@ export function ContainerSettingsDialog({
         if (cancelled) return;
         setLoaded({ revision: file.revision, data: file.data });
         setAuth(authStateFrom(file.data.auth, isCollection ? 'none' : 'inherit'));
-        setHeaders(
-          (file.data.headers ?? []).map((h) => ({
-            id: newId(),
-            name: h.name,
-            value: h.value,
-            enabled: h.enabled !== false,
-          })),
-        );
+        setHeaders(rowsFromPairs(file.data.headers));
+        setVariables(rowsFromPairs(file.data.variables));
       },
       (err: unknown) => {
         if (cancelled) return;
@@ -233,15 +233,15 @@ export function ContainerSettingsDialog({
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (!loaded) return;
-    const { auth: _oldAuth, headers: _oldHeaders, ...rest } = loaded.data;
+    const { auth: _oldAuth, headers: _oldHeaders, variables: _oldVariables, ...rest } = loaded.data;
     const stored = storedAuthFrom(auth);
-    const kept = headers
-      .filter((h) => h.name.trim())
-      .map((h) => ({ name: h.name, value: h.value, ...(h.enabled ? {} : { enabled: false }) }));
+    const kept = pairsFromRows(headers);
+    const vars = pairsFromRows(variables);
     const data = {
       ...rest,
       ...(stored && !(isCollection && stored.type === 'none') ? { auth: stored } : {}),
       ...(kept.length ? { headers: kept } : {}),
+      ...(vars.length ? { variables: vars } : {}),
     };
     try {
       const result = await workspaces.write(workspaceId, metaPathOf(node), data, loaded.revision);
@@ -261,12 +261,12 @@ export function ContainerSettingsDialog({
   return (
     <Modal title={`${node.name}: auth and headers`} onClose={onClose} wide>
       <p className={styles.muted}>
-        Every request in this {node.type} uses these unless it sets its own.
+        Every request in this {node.type} uses these auth, headers and variables unless it sets its own.
         {isCollection ? '' : ' Folders inherit from the folders and collection around them.'}
       </p>
       <form onSubmit={(e) => void save(e)}>
         <div className={styles.dialogTabs} role="tablist" aria-label="Settings">
-          {(['auth', 'headers'] as const).map((t) => (
+          {(['auth', 'headers', 'variables'] as const).map((t) => (
             <button
               key={t}
               type="button"
@@ -277,7 +277,7 @@ export function ContainerSettingsDialog({
             >
               {t === 'auth'
                 ? 'Auth'
-                : `Headers${headers.filter((h) => h.name.trim()).length ? ` ${headers.filter((h) => h.name.trim()).length}` : ''}`}
+                : `${t === 'headers' ? 'Headers' : 'Variables'}${countLabel(t === 'headers' ? headers : variables)}`}
             </button>
           ))}
         </div>
@@ -291,6 +291,14 @@ export function ContainerSettingsDialog({
               parentLabel={`this ${node.type}`}
             />
           ) : null}
+          {loaded && tab === 'variables' ? (
+            <KeyValueTable
+              label={`${node.name} variables`}
+              rows={variables}
+              create={(row) => row}
+              onChange={setVariables}
+            />
+          ) : null}
           {loaded && tab === 'headers' ? (
             <KeyValueTable
               label={`${node.name} headers`}
@@ -299,6 +307,108 @@ export function ContainerSettingsDialog({
               onChange={setHeaders}
               nameSuggestions={HEADER_HINTS}
             />
+          ) : null}
+        </div>
+        {error ? (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        ) : null}
+        <div className={styles.dialogActions}>
+          <button type="button" className={styles.secondary} onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className={styles.primary} disabled={!loaded}>
+            Save
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/**
+ * Edits the variables of an environment file or of the workspace (globals) (FR-ENV-1, FR-ENV-2).
+ * Everything else in the file is kept as is.
+ */
+export function VariablesDialog({
+  workspaceId,
+  path,
+  title,
+  description,
+  onSaved,
+  onClose,
+}: {
+  workspaceId: string;
+  path: string;
+  title: string;
+  description: string;
+  onSaved: () => void;
+  onClose: () => void;
+}) {
+  const [loaded, setLoaded] = useState<{ revision: string; data: Record<string, unknown> }>();
+  const [rows, setRows] = useState<Row[]>([]);
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    let cancelled = false;
+    workspaces
+      .read<{ variables?: { name: string; value: string; enabled?: boolean }[] } & Record<string, unknown>>(
+        workspaceId,
+        path,
+      )
+      .then(
+        (file) => {
+          if (cancelled) return;
+          setLoaded({ revision: file.revision, data: file.data });
+          setRows(rowsFromPairs(file.data.variables));
+        },
+        (err: unknown) => {
+          if (!cancelled) setError(err instanceof Error ? err.message : 'Could not read the variables.');
+        },
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceId, path]);
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!loaded) return;
+    try {
+      await workspaces.write(
+        workspaceId,
+        path,
+        { ...loaded.data, variables: pairsFromRows(rows) },
+        loaded.revision,
+      );
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.code === 'CONFLICT'
+          ? 'These variables changed on disk while you were editing. Close and open them again.'
+          : err instanceof Error
+            ? err.message
+            : 'Could not save.',
+      );
+    }
+  };
+
+  return (
+    <Modal title={title} onClose={onClose} wide>
+      <p className={styles.muted}>{description}</p>
+      <form onSubmit={(e) => void save(e)}>
+        <div className={styles.dialogBody}>
+          {loaded ? (
+            <KeyValueTable
+              label={`${title} variables`}
+              rows={rows}
+              create={(row) => row}
+              onChange={setRows}
+            />
+          ) : !error ? (
+            <p className={styles.muted}>Loading…</p>
           ) : null}
         </div>
         {error ? (

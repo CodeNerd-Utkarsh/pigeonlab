@@ -7,7 +7,7 @@ import { BodyEditor } from './BodyEditor.js';
 import { KeyValueTable } from './KeyValueTable.js';
 import styles from './Editor.module.css';
 
-type Section = 'params' | 'headers' | 'body' | 'auth' | 'settings';
+type Section = 'params' | 'headers' | 'body' | 'auth' | 'variables' | 'settings';
 
 /** Common request headers for name autocomplete (FR-REQ-3). */
 const HEADER_NAMES = [
@@ -83,6 +83,11 @@ export function RequestEditor({
       id: 'auth',
       label: 'Auth',
       badge: draft.auth.mode === 'none' || draft.auth.mode === 'inherit' ? undefined : '●',
+    },
+    {
+      id: 'variables',
+      label: 'Variables',
+      badge: draft.variables.filter((v) => v.enabled && v.name.trim()).length || undefined,
     },
     { id: 'settings', label: 'Settings' },
   ];
@@ -226,6 +231,20 @@ export function RequestEditor({
             inherited={draft.source ? (inherited ? (inherited.auth ?? null) : undefined) : undefined}
             parentLabel={draft.source ? 'its collection or folder' : 'the parent'}
           />
+        ) : null}
+        {section === 'variables' ? (
+          <div>
+            <p className={styles.sectionHint}>
+              Request variables win over folder, collection, environment and global ones. Use them as{' '}
+              <code>{'{{name}}'}</code> in the URL, params, headers, body or auth.
+            </p>
+            <KeyValueTable
+              label="Request variables"
+              rows={draft.variables}
+              create={(row) => row}
+              onChange={(variables) => edit({ variables })}
+            />
+          </div>
         ) : null}
         {section === 'settings' ? (
           <SettingsEditor settings={draft.settings} onChange={(settings) => edit({ settings })} />

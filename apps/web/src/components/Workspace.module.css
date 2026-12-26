@@ -531,3 +531,106 @@
   overflow: auto;
   padding: var(--space-3) 0;
 }
+
+/* Environments (FR-ENV-1) */
+.envList {
+  margin: 0;
+  padding: var(--space-1) 0;
+  list-style: none;
+}
+
+.envOpen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.envName {
+  overflow: hidden;
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.envHint {
+  color: var(--color-text-subtle);
+  font-size: 11px;
+}
+
+.envActive {
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.usePill,
+.activePill {
+  flex: none;
+  height: 22px;
+  margin-right: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.usePill {
+  opacity: 0;
+}
+
+.nodeRow:hover .usePill,
+.usePill:focus-visible {
+  opacity: 1;
+}
+
+.activePill {
+  border-color: var(--color-accent);
+  background: var(--color-accent-subtle);
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.envSwitcher {
+  display: flex;
+  align-items: center;
+}
+
+.envSelect {
+  height: 30px;
+  max-width: 200px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-md);
+  cursor: pointer;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.unresolved {
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-warning);
+  background: var(--color-surface-sunken);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}

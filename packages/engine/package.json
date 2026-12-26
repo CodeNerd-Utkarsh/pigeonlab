@@ -15,6 +15,10 @@
     "./workspace": {
       "types": "./dist/workspace.d.ts",
       "default": "./dist/workspace.js"
+    },
+    "./variables": {
+      "types": "./dist/variables.d.ts",
+      "default": "./dist/variables.js"
     }
   },
   "files": [

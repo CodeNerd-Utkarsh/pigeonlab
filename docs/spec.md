@@ -144,7 +144,7 @@ IDs are referenced from `delivery-plan.md` and from GitHub issues.
 
 ```
 my-workspace/
-├── pigeonlab.json                  # workspace metadata, format version
+├── pigeonlab.json                  # workspace name, format version, global variables
 ├── collections/
 │   └── payments-api/
 │       ├── collection.json         # name, auth, headers, variables
@@ -153,7 +153,7 @@ my-workspace/
 │       │   └── login.request.json
 │       └── list-payments.request.json
 ├── environments/
-│   ├── local.env.json
+│   ├── local.env.json              # name, variables; the active one is chosen per user
 │   └── staging.env.json
 └── .pigeonlab/
     └── staging.secrets.json        # git-ignored, user-only permissions

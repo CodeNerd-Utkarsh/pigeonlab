@@ -68,6 +68,8 @@ export interface RequestDraft {
     proxyUrl: string;
     caCertificates: string;
   };
+  /** Request variables: the innermost scope (FR-ENV-2). */
+  variables: Row[];
   /** True once edited since it was opened (FR-REQ-8). */
   dirty: boolean;
   /** The workspace file this tab was opened from or saved to, if any (FR-COL-4). */
@@ -106,6 +108,7 @@ export function newDraft(): RequestDraft {
       proxyUrl: '',
       caCertificates: '',
     },
+    variables: [],
     dirty: false,
   };
 }
@@ -290,6 +293,9 @@ export function toRequestFile(draft: RequestDraft, name = draft.name): RequestFi
     body = wire.body;
   }
   const settings = changedSettings(draft);
+  const variables = draft.variables
+    .filter((v) => v.name.trim())
+    .map((v) => ({ name: v.name, value: v.value, ...(v.enabled ? {} : { enabled: false }) }));
   const settingsPart = settings ? { settings } : {};
   const params = draft.disabledParams
     .filter((r) => r.name || r.value)
@@ -301,11 +307,15 @@ export function toRequestFile(draft: RequestDraft, name = draft.name): RequestFi
     method: wire.method,
     url: wire.url,
     ...(params.length ? { params } : {}),
-    ...(wire.headers?.length ? { headers: wire.headers } : {}),
+    // `enabled` is written only when off: the default stays out of diffs.
+    ...(wire.headers?.length
+      ? { headers: wire.headers.map(({ enabled, ...h }) => (enabled === false ? { ...h, enabled } : h)) }
+      : {}),
     ...(body && body.type !== 'none' ? { body } : {}),
     // No `auth` in the file means inherit; an explicit `none` sends no credentials (FR-COL-3).
     ...(draft.auth.mode === 'inherit' ? {} : { auth: wire.auth }),
     ...settingsPart,
+    ...(variables.length ? { variables } : {}),
   };
 }
 
@@ -355,6 +365,12 @@ export function fromRequestFile(
   draft.disabledParams = (file.params ?? [])
     .filter((p) => p.enabled === false)
     .map((p) => ({ id: newId(), name: p.name, value: p.value, enabled: false }));
+  draft.variables = (file.variables ?? []).map((v) => ({
+    id: newId(),
+    name: v.name,
+    value: v.value,
+    enabled: v.enabled !== false,
+  }));
   draft.source = source;
   return draft;
 }
@@ -381,4 +397,23 @@ export function authStateFrom(
 /** The auth to store for an editor state; `inherit` stores nothing. */
 export function storedAuthFrom(state: RequestDraft['auth']): StoredAuth | undefined {
   return state.mode === 'inherit' ? undefined : wireAuth(state);
+}
+
+/** Editable rows for stored `{ name, value, enabled? }` pairs. */
+export function rowsFromPairs(
+  pairs: { name: string; value: string; enabled?: boolean }[] | undefined,
+): Row[] {
+  return (pairs ?? []).map((p) => ({
+    id: newId(),
+    name: p.name,
+    value: p.value,
+    enabled: p.enabled !== false,
+  }));
+}
+
+/** Pairs to store for editable rows: nameless rows dropped, `enabled` written only when off. */
+export function pairsFromRows(rows: Row[]): { name: string; value: string; enabled?: boolean }[] {
+  return rows
+    .filter((r) => r.name.trim())
+    .map((r) => ({ name: r.name, value: r.value, ...(r.enabled ? {} : { enabled: false }) }));
 }

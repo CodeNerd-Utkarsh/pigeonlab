@@ -13,12 +13,22 @@ import { RequestEditor } from './components/RequestEditor.js';
 import { RequestTabs } from './components/RequestTabs.js';
 import { ResponsePanel } from './components/ResponsePanel.js';
 import { useRequestTabs } from './request/tabs.js';
+import styles from './components/Workspace.module.css';
 import { history as historyApi, type HistoryList } from './api/client.js';
 import { HistoryPanel } from './components/HistoryPanel.js';
-import { fromRequestFile, fromWire, tabTitle, toRequestFile, type RequestDraft } from './request/model.js';
+import {
+  fromRequestFile,
+  fromWire,
+  pairsFromRows,
+  tabTitle,
+  toRequestFile,
+  type RequestDraft,
+} from './request/model.js';
 import { ApiError, workspaces } from './api/client.js';
 import type { RequestFile, WireRequest } from './api/types.js';
 import { applyInherited, type Inherited } from '@pigeonlab/engine/workspace';
+import { resolveRequest, variableScope } from '@pigeonlab/engine/variables';
+import { EnvironmentSwitcher, EnvironmentsPanel } from './components/EnvironmentsPanel.js';
 import { CollectionsPanel } from './components/CollectionsPanel.js';
 import { ConflictBar, SaveDialog } from './components/SaveDialog.js';
 import { useWorkspace } from './workspace/useWorkspace.js';
@@ -84,28 +94,42 @@ export function App() {
   // Workspaces: open a folder, browse it, save requests into it (FR-COL-1, FR-COL-4, FR-COL-5).
   const workspace = useWorkspace(connection === 'connected', storage);
   const workspaceId = workspace.info?.id;
+  const activeEnvironment = workspace.activeEnvironment;
+  /** Variables that had no value when each tab last sent (FR-ENV-3). */
+  const [unresolved, setUnresolved] = useState<Record<string, string[]>>({});
 
   const tabsSend = tabs.send;
   const send = useCallback(
     async (draft: Parameters<typeof tabsSend>[0]) => {
-      const source = draft.source;
-      // A saved request gets the headers and auth of its collection and folders (FR-COL-3).
-      const prepare =
-        source && source.workspaceId === workspaceId
-          ? async (wire: WireRequest) => {
-              const inherited = await workspaces.inherited(source.workspaceId, source.path);
-              const { auth, ...rest } = wire;
-              const own =
-                draft.auth.mode === 'inherit'
-                  ? { type: 'inherit' as const }
-                  : (auth ?? { type: 'none' as const });
-              return applyInherited({ ...rest, auth: own }, inherited);
-            }
-          : undefined;
+      const source = draft.source?.workspaceId === workspaceId ? draft.source : undefined;
+      const prepare = async (wire: WireRequest): Promise<WireRequest> => {
+        let out = wire;
+        // A saved request gets the headers and auth of its collection and folders (FR-COL-3).
+        if (source) {
+          const inherited = await workspaces.inherited(source.workspaceId, source.path);
+          const { auth, ...rest } = out;
+          const own =
+            draft.auth.mode === 'inherit'
+              ? { type: 'inherit' as const }
+              : (auth ?? { type: 'none' as const });
+          out = applyInherited({ ...rest, auth: own }, inherited);
+        }
+        // Then {{variables}}: request > folder > collection > environment > global (FR-ENV-2, FR-ENV-3).
+        const levels = workspaceId
+          ? (await workspaces.variables(workspaceId, source?.path ?? '', activeEnvironment)).levels
+          : [];
+        const scope = variableScope([
+          ...levels,
+          { scope: 'request', name: draft.name, variables: pairsFromRows(draft.variables) },
+        ]);
+        const resolved = resolveRequest(out, scope);
+        setUnresolved((u) => ({ ...u, [draft.id]: resolved.unresolved }));
+        return resolved.request;
+      };
       await tabsSend(draft, prepare);
       refreshHistory();
     },
-    [tabsSend, refreshHistory, workspaceId],
+    [tabsSend, refreshHistory, workspaceId, activeEnvironment],
   );
   const historyAction = (action: Promise<unknown>) => void action.then(refreshHistory, refreshHistory);
 
@@ -233,6 +257,7 @@ export function App() {
     if (already) select(already.id);
     else void openFromDisk(path);
   };
+  const activeEnvName = workspace.environments.find((e) => e.path === activeEnvironment)?.name;
   const saving = saveFor ? tabs.drafts.find((d) => d.id === saveFor) : undefined;
 
   // Ctrl/Cmd+Enter sends, Ctrl/Cmd+S saves and Esc cancels, from anywhere in the app (FR-REQ-7).
@@ -311,7 +336,20 @@ export function App() {
           />
         </>
       }
-      response={<ResponsePanel state={tabs.response} />}
+      response={
+        <>
+          {tabs.response.kind !== 'idle' && unresolved[active.id]?.length ? (
+            <div className={styles.unresolved} role="status">
+              <strong>Not resolved:</strong> {unresolved[active.id]!.map((name) => `{{${name}}}`).join(', ')}.
+              They were sent as typed. Define them in the request’s Variables tab, its collection, the{' '}
+              {activeEnvName ? `${activeEnvName} environment` : 'active environment (none is selected)'} or
+              the globals.
+            </div>
+          ) : null}
+          <ResponsePanel state={tabs.response} />
+        </>
+      }
+      headerExtra={<EnvironmentSwitcher workspace={workspace} />}
       sidebarPanels={{
         collections: (
           <CollectionsPanel
@@ -322,6 +360,7 @@ export function App() {
             activePath={active.source?.workspaceId === workspaceId ? active.source?.path : undefined}
           />
         ),
+        environments: <EnvironmentsPanel workspace={workspace} />,
         history: (
           <HistoryPanel
             list={historyList}
