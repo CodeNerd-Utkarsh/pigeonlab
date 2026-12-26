@@ -137,6 +137,25 @@ describe('sendRequest', () => {
     expect(Buffer.from(header.replace('Basic ', ''), 'base64').toString()).toBe('ada:p@ss word');
   });
 
+  it('sends Bearer auth over the wire and never returns URL credentials', async () => {
+    const url = new URL(base);
+    url.username = 'ada';
+    url.password = 'secret';
+    const res = await sendRequest({ method: 'GET', url: url.href, auth: { type: 'bearer', token: 'tok' } });
+    expect(received(echoOf(res.body), 'authorization')).toEqual(['Bearer tok']);
+    expect(res.url).toBe(`${base}/`);
+    expect(res.url).not.toContain('secret');
+  });
+
+  it('sends an API key in the query', async () => {
+    const res = await sendRequest({
+      method: 'GET',
+      url: `${base}/items`,
+      auth: { type: 'apikey', name: 'key', value: 'k 1', in: 'query' },
+    });
+    expect(echoOf(res.body).url).toBe('/items?key=k%201');
+  });
+
   it('returns non-2xx statuses with status text, repeated headers and sizes', async () => {
     const res = await sendRequest({ method: 'GET', url: `${base}/teapot` });
     expect(res.status).toBe(418);

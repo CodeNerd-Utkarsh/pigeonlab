@@ -14,7 +14,7 @@ export function defaultUserAgent(version: string = ENGINE_VERSION): string {
   return `PigeonLab/${version}`;
 }
 
-/** Sends a request (FR-REQ-1..4). The `User-Agent` defaults to `PigeonLab/<version>`. */
+/** Sends a request (FR-REQ-1..5). The `User-Agent` defaults to `PigeonLab/<version>`. */
 export async function sendRequest(
   spec: RequestSpec,
   options: Partial<SendOptions> = {},
@@ -22,6 +22,7 @@ export async function sendRequest(
   return await send(spec, { userAgent: options.userAgent ?? defaultUserAgent() });
 }
 
+export { authParts, type Auth, type AuthParts } from './auth.js';
 export {
   RAW_CONTENT_TYPES,
   encodeBody,
