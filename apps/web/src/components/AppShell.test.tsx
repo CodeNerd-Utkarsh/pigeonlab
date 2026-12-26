@@ -43,7 +43,7 @@ describe('AppShell', () => {
 
   it('shows the sidebar sections as tabs, with only the first one active', () => {
     const html = render();
-    expect(html.match(/role="tab"[^>]*aria-selected="true"/g)?.length).toBe(2); // sidebar + request tab
+    expect(html.match(/role="tab"[^>]*aria-selected="true"/g)?.length).toBe(1); // the sidebar; request tabs are passed in
     expect(html).toContain('Collections');
     expect(html).toContain('History');
     expect(html).toContain('Environments');
