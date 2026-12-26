@@ -1,5 +1,6 @@
 import { authParts, type Auth } from './auth.js';
 import { encodeBody, type RequestBody } from './body.js';
+import type { RequestSettings } from './settings.js';
 import { EngineError } from './errors.js';
 
 /** The standard methods offered in the UI (FR-REQ-1). Any other valid HTTP token works as a custom method. */
@@ -29,6 +30,8 @@ export interface RequestSpec {
    * Either way they are removed from the URL.
    */
   auth?: Auth;
+  /** Timeout, redirects, TLS, proxy and CA (FR-REQ-6). */
+  settings?: RequestSettings;
 }
 
 /** A validated request, ready to send. */
@@ -40,6 +43,8 @@ export interface PreparedRequest {
   headers: Record<string, string[]>;
   /** The encoded body, if any. */
   body?: Uint8Array;
+  /** The name of the header auth added, so a redirect to another site can drop it. */
+  authHeader?: string;
 }
 
 // RFC 9110 §5.6.2 token characters.
@@ -148,6 +153,7 @@ export function prepareRequest(spec: RequestSpec, userAgent: string, boundary?: 
     headers[header.name] = [header.value];
   }
   const prepared: PreparedRequest = { method: normalizeMethod(spec.method), url, headers };
+  if (header) prepared.authHeader = header.name;
   const encoded = encodeBody(spec.body, boundary);
   if (encoded) {
     if (encoded.required) dropHeader(headers, 'content-type');
