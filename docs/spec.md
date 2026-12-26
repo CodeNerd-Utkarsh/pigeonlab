@@ -149,6 +149,7 @@ my-workspace/
 │   └── payments-api/
 │       ├── collection.json         # name, auth, headers, variables
 │       ├── auth/
+│       │   ├── folder.json         # optional: folder name, auth, headers
 │       │   └── login.request.json
 │       └── list-payments.request.json
 ├── environments/

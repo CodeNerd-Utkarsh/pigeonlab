@@ -36,11 +36,13 @@ interface RequestEditorProps {
   onChange: (draft: RequestDraft) => void;
   sending: boolean;
   onSend: () => void;
+  /** Save to the workspace (Ctrl/⌘ + S). */
+  onSave?: () => void;
   onCancel: () => void;
 }
 
 /** Method, URL, send, and the Params, Headers, Body, Auth and Settings tabs (FR-REQ-1..7). */
-export function RequestEditor({ draft, onChange, sending, onSend, onCancel }: RequestEditorProps) {
+export function RequestEditor({ draft, onChange, sending, onSend, onCancel, onSave }: RequestEditorProps) {
   const [section, setSection] = useState<Section>('params');
   const [customMethod, setCustomMethod] = useState(!(METHODS as readonly string[]).includes(draft.method));
   const edit = (patch: Partial<RequestDraft>) => onChange({ ...draft, ...patch, dirty: true });
@@ -135,6 +137,18 @@ export function RequestEditor({ draft, onChange, sending, onSend, onCancel }: Re
         >
           {sending ? 'Cancel' : 'Send'}
         </button>
+        {onSave ? (
+          <button
+            type="button"
+            className={styles.saveButton}
+            onClick={onSave}
+            title={
+              draft.source ? `Save to ${draft.source.path} (Ctrl/⌘ + S)` : 'Save to a collection (Ctrl/⌘ + S)'
+            }
+          >
+            Save
+          </button>
+        ) : null}
       </form>
 
       <div className={styles.sections} role="tablist" aria-label="Request parts">
