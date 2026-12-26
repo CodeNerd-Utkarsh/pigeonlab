@@ -1,7 +1,9 @@
 import type {
   Auth,
   RawLanguage,
+  RequestFile,
   RequestSettings,
+  StoredBody,
   WireBody,
   WireMultipartField,
   WireRequest,
@@ -66,6 +68,8 @@ export interface RequestDraft {
   };
   /** True once edited since it was opened (FR-REQ-8). */
   dirty: boolean;
+  /** The workspace file this tab was opened from or saved to, if any (FR-COL-4). */
+  source?: { workspaceId: string; path: string; revision: string };
 }
 
 export const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const;
@@ -251,5 +255,102 @@ export function fromWire(wire: WireRequest): RequestDraft {
       ...(s.caCertificates ? { caCertificates: s.caCertificates } : {}),
     };
   }
+  return draft;
+}
+
+/** The request file to save for a draft (FR-COL-4). File contents are not stored, only file names. */
+export function toRequestFile(draft: RequestDraft, name = draft.name): RequestFile {
+  const wire = toWire(draft);
+  let body: StoredBody | undefined;
+  if (wire.body?.type === 'binary') {
+    body = {
+      type: 'binary',
+      ...(draft.body.binary?.fileName ? { fileName: draft.body.binary.fileName } : {}),
+      ...(wire.body.contentType ? { contentType: wire.body.contentType } : {}),
+    };
+  } else if (wire.body?.type === 'multipart') {
+    body = {
+      type: 'multipart',
+      fields: wire.body.fields.map((f) =>
+        f.kind === 'file'
+          ? {
+              kind: 'file',
+              name: f.name,
+              fileName: f.fileName,
+              ...(f.contentType ? { contentType: f.contentType } : {}),
+              ...(f.enabled === false ? { enabled: false } : {}),
+            }
+          : f,
+      ),
+    };
+  } else {
+    body = wire.body;
+  }
+  const settings = changedSettings(draft);
+  const settingsPart = settings ? { settings } : {};
+  const params = draft.disabledParams
+    .filter((r) => r.name || r.value)
+    .map((r) => ({ name: r.name, value: r.value, enabled: false }));
+  return {
+    pigeonlab: 1,
+    type: 'request',
+    name,
+    method: wire.method,
+    url: wire.url,
+    ...(params.length ? { params } : {}),
+    ...(wire.headers?.length ? { headers: wire.headers } : {}),
+    ...(body && body.type !== 'none' ? { body } : {}),
+    ...(wire.auth && wire.auth.type !== 'none' ? { auth: wire.auth } : {}),
+    ...settingsPart,
+  };
+}
+
+/** Only the settings that differ from the defaults, so request files stay small (FR-COL-4). */
+function changedSettings(draft: RequestDraft): RequestSettings | undefined {
+  const s = draft.settings;
+  const d = newDraft().settings;
+  const out: RequestSettings = {
+    ...(s.timeoutMs !== d.timeoutMs ? { timeoutMs: s.timeoutMs } : {}),
+    ...(s.followRedirects !== d.followRedirects ? { followRedirects: s.followRedirects } : {}),
+    ...(s.maxRedirects !== d.maxRedirects ? { maxRedirects: s.maxRedirects } : {}),
+    ...(s.verifyTls !== d.verifyTls ? { verifyTls: s.verifyTls } : {}),
+    ...(s.proxy !== d.proxy
+      ? { proxy: s.proxy === 'url' ? { mode: 'url', url: s.proxyUrl } : { mode: s.proxy } }
+      : {}),
+    ...(s.caCertificates.trim() ? { caCertificates: s.caCertificates } : {}),
+  };
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** A draft for a request file, linked to it so Save writes back (FR-COL-4). */
+export function fromRequestFile(
+  file: RequestFile,
+  source: NonNullable<RequestDraft['source']>,
+): RequestDraft {
+  const body = file.body;
+  const wireBody: WireBody | undefined =
+    body?.type === 'binary'
+      ? { type: 'binary', dataBase64: '', ...(body.contentType ? { contentType: body.contentType } : {}) }
+      : body?.type === 'multipart'
+        ? {
+            type: 'multipart',
+            fields: body.fields.map((f): WireMultipartField =>
+              f.kind === 'file' ? { ...f, dataBase64: '' } : f,
+            ),
+          }
+        : body;
+  const draft = fromWire({
+    method: file.method,
+    url: file.url,
+    ...(file.headers ? { headers: file.headers } : {}),
+    ...(wireBody ? { body: wireBody } : {}),
+    ...(file.auth ? { auth: file.auth } : {}),
+    ...(file.settings ? { settings: file.settings } : {}),
+  });
+  draft.name = file.name;
+  draft.disabledParams = (file.params ?? [])
+    .filter((p) => p.enabled === false)
+    .map((p) => ({ id: newId(), name: p.name, value: p.value, enabled: false }));
+  draft.source = source;
   return draft;
 }

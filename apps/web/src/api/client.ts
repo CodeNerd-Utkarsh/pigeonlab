@@ -85,9 +85,88 @@ async function api<T>(method: string, path: string, body?: unknown, retry = true
     tokenPromise = undefined;
     return api<T>(method, path, body, false);
   }
-  if (!res.ok) throw new Error(`The server answered ${res.status}.`);
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as {
+      error?: { code?: string; message?: string; details?: unknown };
+    };
+    throw new ApiError(
+      body.error?.code ?? 'SERVER_ERROR',
+      body.error?.message ?? `The server answered ${res.status}.`,
+      body.error?.details,
+    );
+  }
   return (await res.json()) as T;
 }
+
+/** A failed API call, with the server's error code (such as CONFLICT) and details. */
+export class ApiError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly details?: unknown,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export interface WorkspaceInfo {
+  id: string;
+  name: string;
+  path: string;
+}
+
+export interface TreeNode {
+  type: 'collection' | 'folder' | 'request';
+  path: string;
+  name: string;
+  method?: string;
+  error?: string;
+  children?: TreeNode[];
+}
+
+export interface RecentWorkspace {
+  path: string;
+  name: string;
+  openedAt: string;
+}
+
+const ws = (id: string) => `/api/workspaces/${encodeURIComponent(id)}`;
+
+/** The workspace API (apps/server/src/workspace/routes.ts). */
+export const workspaces = {
+  list: () =>
+    api<{ open: WorkspaceInfo[]; recent: RecentWorkspace[]; suggestedPath: string }>(
+      'GET',
+      '/api/workspaces',
+    ),
+  open: (path: string, create = false) =>
+    api<{ workspace: WorkspaceInfo }>('POST', '/api/workspaces/open', { path, create }),
+  close: (id: string) => api<unknown>('POST', `${ws(id)}/close`, {}),
+  forget: (path: string) => api<unknown>('DELETE', '/api/workspaces/recent', { path }),
+  tree: (id: string) =>
+    api<{ workspace: WorkspaceInfo; fingerprint: string; collections: TreeNode[] }>('GET', `${ws(id)}/tree`),
+  fingerprint: (id: string) => api<{ fingerprint: string }>('GET', `${ws(id)}/fingerprint`),
+  read: <T>(id: string, path: string) =>
+    api<{ path: string; revision: string; data: T }>(
+      'GET',
+      `${ws(id)}/file?path=${encodeURIComponent(path)}`,
+    ),
+  write: (id: string, path: string, data: unknown, baseRevision?: string | null) =>
+    api<{ revision: string; fingerprint: string }>('PUT', `${ws(id)}/file`, {
+      path,
+      data,
+      ...(baseRevision === undefined ? {} : { baseRevision }),
+    }),
+  create: (id: string, type: TreeNode['type'], parent: string, name: string, data?: unknown) =>
+    api<{ path: string; revision: string; fingerprint: string }>('POST', `${ws(id)}/entries`, {
+      type,
+      parent,
+      name,
+      data,
+    }),
+  remove: (id: string, path: string) => api<{ fingerprint: string }>('DELETE', `${ws(id)}/entries`, { path }),
+};
 
 export const history = {
   list: () => api<HistoryList>('GET', '/api/history'),

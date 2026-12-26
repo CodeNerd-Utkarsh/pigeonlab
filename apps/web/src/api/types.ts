@@ -1,7 +1,15 @@
 // The JSON the server's /api/send speaks (apps/server/src/send.ts). Bytes travel as base64.
-import type { Auth, EngineResponse, KeyValue, RawLanguage, RequestSettings } from '@pigeonlab/engine';
+import type {
+  Auth,
+  EngineResponse,
+  KeyValue,
+  RawLanguage,
+  RequestFile,
+  RequestSettings,
+  StoredBody,
+} from '@pigeonlab/engine';
 
-export type { Auth, KeyValue, RawLanguage, RequestSettings };
+export type { Auth, KeyValue, RawLanguage, RequestFile, RequestSettings, StoredBody };
 
 export type WireMultipartField =
   | { kind: 'text'; name: string; value: string; enabled?: boolean }

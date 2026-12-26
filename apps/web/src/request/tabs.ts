@@ -81,6 +81,16 @@ export function useRequestTabs(storage: Storage | undefined) {
 
   const select = useCallback((id: string) => setState((s) => ({ ...s, activeId: id })), []);
 
+  /** Merges fields into a tab without losing edits made meanwhile (for saves that finish later). */
+  const patch = useCallback((id: string, fields: Partial<RequestDraft>) => {
+    setState((s) => ({ ...s, drafts: s.drafts.map((d) => (d.id === id ? { ...d, ...fields } : d)) }));
+  }, []);
+
+  /** Replaces a tab's request, keeping the tab (for "load the disk version"). */
+  const replace = useCallback((id: string, draft: RequestDraft) => {
+    setState((s) => ({ ...s, drafts: s.drafts.map((d) => (d.id === id ? { ...draft, id } : d)) }));
+  }, []);
+
   const close = useCallback((id: string) => {
     inFlight.current.get(id)?.abort();
     setState((s) => {
@@ -120,6 +130,8 @@ export function useRequestTabs(storage: Storage | undefined) {
     update,
     open,
     select,
+    patch,
+    replace,
     close,
     send,
     cancel,

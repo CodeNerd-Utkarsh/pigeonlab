@@ -6,6 +6,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { originsFromEnv, registerSecurity } from './security.js';
 import { HistoryStore, dataDir, registerHistory } from './history.js';
 import { registerSend, withoutCredentials } from './send.js';
+import { registerWorkspaces } from './workspace/routes.js';
 
 /** Built UI, relative to `apps/server/dist` (or `src` under tsx). */
 const DEFAULT_WEB_ROOT = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -29,7 +30,9 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     ...(options.token ? { token: options.token } : {}),
     extraOrigins: options.extraOrigins ?? originsFromEnv(),
   });
-  const history = new HistoryStore(options.dataDir ?? dataDir());
+  const userData = options.dataDir ?? dataDir();
+  const history = new HistoryStore(userData);
+  registerWorkspaces(app, { dataDir: userData });
   registerHistory(app, history);
   registerSend(app, {
     // Recording never delays or breaks a send.

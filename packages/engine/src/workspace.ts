@@ -1,0 +1,156 @@
+// The on-disk workspace format, version 1 (FR-COL-4, spec §6). Pure: no file access here.
+//
+// my-workspace/
+// ├── pigeonlab.json                     WorkspaceFile
+// ├── collections/<slug>/collection.json  CollectionFile
+// │   ├── <folder-slug>/folder.json      FolderFile (optional)
+// │   └── <slug>.request.json            RequestFile
+// ├── environments/<slug>.env.json       (#18)
+// └── .pigeonlab/                        git-ignored: secrets (#20)
+import type { Auth } from './auth.js';
+import type { RawLanguage } from './body.js';
+import type { KeyValue } from './request.js';
+import type { RequestSettings } from './settings.js';
+
+export const FORMAT_VERSION = 1;
+
+export const WORKSPACE_FILE = 'pigeonlab.json';
+export const COLLECTIONS_DIR = 'collections';
+export const COLLECTION_FILE = 'collection.json';
+export const FOLDER_FILE = 'folder.json';
+export const REQUEST_SUFFIX = '.request.json';
+
+export interface WorkspaceFile {
+  pigeonlab: 1;
+  type: 'workspace';
+  name: string;
+}
+
+/** Shared by collections and folders: inherited by the requests inside (FR-COL-3). */
+interface Container {
+  pigeonlab: 1;
+  name: string;
+  description?: string;
+  auth?: Auth;
+  headers?: KeyValue[];
+}
+
+export interface CollectionFile extends Container {
+  type: 'collection';
+}
+
+export interface FolderFile extends Container {
+  type: 'folder';
+}
+
+/** File contents are never stored: a file field or binary body keeps only its name. */
+export type StoredMultipartField =
+  | { kind: 'text'; name: string; value: string; enabled?: boolean }
+  | { kind: 'file'; name: string; fileName: string; contentType?: string; enabled?: boolean };
+
+export type StoredBody =
+  | { type: 'none' }
+  | { type: 'raw'; language: RawLanguage; text: string }
+  | { type: 'urlencoded'; fields: KeyValue[] }
+  | { type: 'multipart'; fields: StoredMultipartField[] }
+  | { type: 'binary'; fileName?: string; contentType?: string };
+
+export interface RequestFile {
+  pigeonlab: 1;
+  type: 'request';
+  name: string;
+  method: string;
+  /** The URL as typed, query string included; `{{variables}}` kept as is. */
+  url: string;
+  params?: KeyValue[];
+  headers?: KeyValue[];
+  body?: StoredBody;
+  auth?: Auth;
+  settings?: RequestSettings;
+}
+
+export type FormatFile = WorkspaceFile | CollectionFile | FolderFile | RequestFile;
+
+export class FormatError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'FormatError';
+  }
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+function checkKeyValues(v: unknown, field: string): void {
+  if (v === undefined) return;
+  if (
+    !Array.isArray(v) ||
+    !v.every((kv) => isObject(kv) && typeof kv['name'] === 'string' && typeof kv['value'] === 'string')
+  ) {
+    throw new FormatError(`"${field}" must be a list of { name, value }.`);
+  }
+}
+
+/** Checks a parsed file against format v1 and returns it typed. Unknown extra fields are kept. */
+export function parseFormatFile(value: unknown, expected: FormatFile['type']): FormatFile {
+  if (!isObject(value)) throw new FormatError('Expected a JSON object.');
+  const version = value['pigeonlab'];
+  if (typeof version === 'number' && version > FORMAT_VERSION) {
+    throw new FormatError(
+      `Made by a newer PigeonLab (format ${version}); this version reads format ${FORMAT_VERSION}.`,
+    );
+  }
+  if (version !== FORMAT_VERSION) throw new FormatError('Not a PigeonLab file: "pigeonlab": 1 is missing.');
+  if (value['type'] !== expected)
+    throw new FormatError(`Expected a ${expected} file, found "${String(value['type'])}".`);
+  if (typeof value['name'] !== 'string' || !value['name'].trim())
+    throw new FormatError('"name" is required.');
+  checkKeyValues(value['headers'], 'headers');
+  if (
+    value['auth'] !== undefined &&
+    !(isObject(value['auth']) && typeof value['auth']['type'] === 'string')
+  ) {
+    throw new FormatError('"auth" must be an object with a "type".');
+  }
+  if (expected === 'request') {
+    if (typeof value['method'] !== 'string' || typeof value['url'] !== 'string') {
+      throw new FormatError('A request needs "method" and "url".');
+    }
+    checkKeyValues(value['params'], 'params');
+    const body = value['body'];
+    if (body !== undefined && !(isObject(body) && typeof body['type'] === 'string')) {
+      throw new FormatError('"body" must be an object with a "type".');
+    }
+  }
+  return value as unknown as FormatFile;
+}
+
+/** Stable, diff-friendly JSON: two-space indent and a final newline (FR-COL-4). */
+export function serializeFormatFile(file: FormatFile): string {
+  return `${JSON.stringify(file, null, 2)}\n`;
+}
+
+const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
+
+/** A file or folder name for a display name: lowercase, `a-z0-9-`, safe on every OS. */
+export function slugify(name: string, fallback = 'untitled'): string {
+  const slug = name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/, '');
+  if (!slug || WINDOWS_RESERVED.test(slug)) return slug ? `${slug}-1` : fallback;
+  return slug;
+}
+
+/** The first of `base`, `base-2`, `base-3`… that `taken` does not have. */
+export function uniqueName(base: string, taken: (candidate: string) => boolean, suffix = ''): string {
+  if (!taken(`${base}${suffix}`)) return `${base}${suffix}`;
+  for (let i = 2; ; i++) {
+    const candidate = `${base}-${i}${suffix}`;
+    if (!taken(candidate)) return candidate;
+  }
+}

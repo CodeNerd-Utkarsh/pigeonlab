@@ -56,3 +56,4 @@ export {
   type RequestSettings,
   type ResolvedSettings,
 } from './settings.js';
+export * from './workspace.js';
