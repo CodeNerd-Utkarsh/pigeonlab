@@ -196,3 +196,60 @@ export async function readFile(file: File): Promise<FileValue> {
     binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return { fileName: file.name, contentType: file.type, size: file.size, dataBase64: btoa(binary) };
 }
+
+const rowsFrom = (pairs: { name: string; value: string; enabled?: boolean }[] | undefined): Row[] =>
+  (pairs ?? []).map((p) => ({ id: newId(), name: p.name, value: p.value, enabled: p.enabled !== false }));
+
+/** A new draft from a request kept in history, ready to re-run (FR-HIS-2). File contents are not kept. */
+export function fromWire(wire: WireRequest): RequestDraft {
+  const draft = newDraft();
+  draft.method = wire.method.toUpperCase();
+  draft.url = wire.url;
+  draft.headers = rowsFrom(wire.headers);
+  const body = wire.body;
+  if (body?.type === 'raw')
+    draft.body = { ...draft.body, mode: 'raw', raw: { language: body.language, text: body.text } };
+  if (body?.type === 'urlencoded')
+    draft.body = { ...draft.body, mode: 'urlencoded', urlencoded: rowsFrom(body.fields) };
+  if (body?.type === 'multipart') {
+    draft.body = {
+      ...draft.body,
+      mode: 'multipart',
+      multipart: body.fields.map((f) => ({
+        id: newId(),
+        name: f.name,
+        value: f.kind === 'text' ? f.value : '',
+        enabled: f.enabled !== false,
+        kind: f.kind,
+      })),
+    };
+  }
+  if (body?.type === 'binary') draft.body = { ...draft.body, mode: 'binary' };
+  const auth = wire.auth;
+  if (auth?.type === 'basic')
+    draft.auth = {
+      ...draft.auth,
+      mode: 'basic',
+      basic: { username: auth.username, password: auth.password },
+    };
+  if (auth?.type === 'bearer') draft.auth = { ...draft.auth, mode: 'bearer', bearer: { token: auth.token } };
+  if (auth?.type === 'apikey')
+    draft.auth = {
+      ...draft.auth,
+      mode: 'apikey',
+      apikey: { name: auth.name, value: auth.value, in: auth.in },
+    };
+  const s = wire.settings;
+  if (s) {
+    draft.settings = {
+      ...draft.settings,
+      ...(s.timeoutMs !== undefined ? { timeoutMs: s.timeoutMs } : {}),
+      ...(s.followRedirects !== undefined ? { followRedirects: s.followRedirects } : {}),
+      ...(s.maxRedirects !== undefined ? { maxRedirects: s.maxRedirects } : {}),
+      ...(s.verifyTls !== undefined ? { verifyTls: s.verifyTls } : {}),
+      ...(s.proxy ? { proxy: s.proxy.mode, proxyUrl: s.proxy.mode === 'url' ? s.proxy.url : '' } : {}),
+      ...(s.caCertificates ? { caCertificates: s.caCertificates } : {}),
+    };
+  }
+  return draft;
+}

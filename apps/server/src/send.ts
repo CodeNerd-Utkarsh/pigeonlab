@@ -66,7 +66,20 @@ function fromWireBody(body: WireBody | undefined): RequestBody | undefined {
 const BODY_LIMIT = 100 * 1024 * 1024;
 
 /** `POST /api/send`: sends a request through the engine. Closing the HTTP request cancels it (FR-REQ-7). */
-export function registerSend(app: FastifyInstance, userAgent?: string): void {
+/** What the send route reports after each request, for history (#14). */
+export type SentRecord =
+  { request: WireRequest; response: EngineResponse } | { request: WireRequest; error: WireError };
+
+/** The URL without `user:pass@`, for records of failed requests. */
+export function withoutCredentials(url: string): string {
+  return url.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/i, '$1');
+}
+
+export function registerSend(
+  app: FastifyInstance,
+  options: { userAgent?: string; onSent?: (record: SentRecord) => void } = {},
+): void {
+  const { userAgent, onSent } = options;
   app.post<{ Body: WireRequest }>('/api/send', { bodyLimit: BODY_LIMIT }, async (request, reply) => {
     const wire = request.body;
     if (
@@ -93,6 +106,7 @@ export function registerSend(app: FastifyInstance, userAgent?: string): void {
         signal: controller.signal,
         ...(userAgent ? { userAgent } : {}),
       });
+      onSent?.({ request: wire, response });
       const { body: responseBody, ...meta } = response;
       const result: WireResponse = { ...meta, bodyBase64: Buffer.from(responseBody).toString('base64') };
       return { response: result };
@@ -103,6 +117,7 @@ export function registerSend(app: FastifyInstance, userAgent?: string): void {
           message: err.message,
           ...(err.systemCode ? { systemCode: err.systemCode } : {}),
         };
+        if (err.code !== 'CANCELLED') onSent?.({ request: wire, error });
         return { error };
       }
       throw err;
