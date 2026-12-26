@@ -105,7 +105,7 @@ export function useRequestTabs(storage: Storage | undefined) {
     setResponses((r) => ({
       ...r,
       [draft.id]: result.ok
-        ? { kind: 'done', response: result.response }
+        ? { kind: 'done', response: result.response, id: Date.now() }
         : { kind: 'failed', error: result.error },
     }));
   }, []);
