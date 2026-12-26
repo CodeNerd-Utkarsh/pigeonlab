@@ -539,3 +539,29 @@
 .response .codeWrap {
   border-top: 0;
 }
+
+.hints {
+  max-width: 520px;
+  margin: var(--space-3) 0 0;
+  padding-left: 20px;
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  line-height: 1.6;
+  text-align: left;
+}
+
+.errorDetails {
+  max-width: 520px;
+  margin-top: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.errorDetails summary {
+  cursor: pointer;
+}
+
+.errorDetails p {
+  margin: var(--space-1) 0 0;
+  word-break: break-word;
+}

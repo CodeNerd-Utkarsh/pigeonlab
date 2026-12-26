@@ -1,4 +1,5 @@
 import type { WireError, WireResponse } from '../api/types.js';
+import { explainError } from '../response/errors.js';
 import { ResponseViewer } from './ResponseViewer.js';
 import styles from './Editor.module.css';
 
@@ -32,14 +33,29 @@ export function ResponsePanel({ state }: { state: ResponseState }) {
     );
   }
   if (state.kind === 'failed') {
+    const friendly = explainError(state.error);
+    const cancelled = state.error.code === 'CANCELLED';
     return (
       <div className={styles.placeholder} role="alert">
-        <p className={`${styles.placeholderTitle} ${styles.dangerText}`}>Request failed</p>
-        <p className={styles.muted}>{state.error.message}</p>
-        <p className={styles.errorCode}>
-          {state.error.code}
-          {state.error.systemCode ? ` · ${state.error.systemCode}` : ''}
-        </p>
+        <p className={`${styles.placeholderTitle} ${cancelled ? '' : styles.dangerText}`}>{friendly.title}</p>
+        <p className={styles.muted}>{friendly.explanation}</p>
+        {friendly.hints.length > 0 ? (
+          <ul className={styles.hints}>
+            {friendly.hints.map((hint) => (
+              <li key={hint}>{hint}</li>
+            ))}
+          </ul>
+        ) : null}
+        {cancelled ? null : (
+          <details className={styles.errorDetails}>
+            <summary>Details</summary>
+            <p>{state.error.message}</p>
+            <p className={styles.errorCode}>
+              {state.error.code}
+              {state.error.systemCode ? ` · ${state.error.systemCode}` : ''}
+            </p>
+          </details>
+        )}
       </div>
     );
   }
