@@ -620,3 +620,14 @@
 .overridden .inheritedValue {
   text-decoration: line-through;
 }
+
+.sectionHint {
+  margin: 0;
+  padding: var(--space-2) var(--space-3) 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.sectionHint code {
+  font-family: var(--font-mono);
+}

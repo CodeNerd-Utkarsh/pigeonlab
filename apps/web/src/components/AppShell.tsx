@@ -21,6 +21,8 @@ interface AppShellProps {
   request?: ReactNode;
   /** The response viewer. */
   response?: ReactNode;
+  /** Extra controls in the top bar, such as the environment switcher. */
+  headerExtra?: ReactNode;
   /** Sidebar sections with real content, such as history. */
   sidebarPanels?: Parameters<typeof Sidebar>[0]['panels'];
 }
@@ -49,6 +51,7 @@ export function AppShell(props: AppShellProps) {
           <span className={styles.wordmark}>PigeonLab</span>
         </div>
         <div className={styles.topbarActions}>
+          {props.headerExtra}
           <button
             type="button"
             className={styles.button}

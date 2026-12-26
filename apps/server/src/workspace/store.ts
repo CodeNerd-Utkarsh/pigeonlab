@@ -15,6 +15,8 @@ import {
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import {
   COLLECTIONS_DIR,
+  ENVIRONMENTS_DIR,
+  ENVIRONMENT_SUFFIX,
   COLLECTION_FILE,
   FOLDER_FILE,
   FormatError,
@@ -27,6 +29,8 @@ import {
   uniqueName,
   type CollectionFile,
   type FolderFile,
+  type EnvironmentFile,
+  type VariableLevel,
   type Container,
   type Inherited,
   type FormatFile,
@@ -61,9 +65,21 @@ const revisionOf = (text: string) => createHash('sha256').update(text).digest('h
 const toPosix = (p: string) => p.split(sep).join('/');
 
 /** The kind of format file a workspace-relative path holds, or undefined if it holds none. */
+/** Request and environment files are named `<slug><suffix>`; the rest have fixed names. */
+const SUFFIX = { request: REQUEST_SUFFIX, environment: ENVIRONMENT_SUFFIX } as const;
+const isNamedFile = (kind: FormatFile['type'] | undefined): kind is 'request' | 'environment' =>
+  kind === 'request' || kind === 'environment';
+
 export function kindOf(segments: string[]): FormatFile['type'] | undefined {
   const name = segments.at(-1);
   if (segments.length === 1 && name === WORKSPACE_FILE) return 'workspace';
+  if (segments[0] === ENVIRONMENTS_DIR) {
+    return segments.length === 2 &&
+      name?.endsWith(ENVIRONMENT_SUFFIX) &&
+      name.length > ENVIRONMENT_SUFFIX.length
+      ? 'environment'
+      : undefined;
+  }
   if (segments[0] !== COLLECTIONS_DIR) return undefined;
   if (segments.length === 3 && name === COLLECTION_FILE) return 'collection';
   if (segments.length >= 4 && name === FOLDER_FILE) return 'folder';
@@ -241,14 +257,37 @@ export class Workspace {
 
   /** Creates a collection (parent `''`), a folder or a request, named from `name`. Returns the new path. */
   async create(
-    type: 'collection' | 'folder' | 'request',
+    type: 'collection' | 'folder' | 'request' | 'environment',
     parentPath: string,
     name: string,
-    data?: Partial<RequestFile>,
+    data?: Partial<RequestFile> | Partial<EnvironmentFile>,
   ): Promise<FileRead> {
     const clean = typeof name === 'string' ? name.trim() : '';
     if (!clean) throw new WorkspaceError('BAD_FORMAT', 'A name is required.');
     const parentSegments = pathSegments(parentPath);
+
+    if (type === 'environment') {
+      // Parent '' or 'environments' (duplicate passes the file's own folder).
+      if (
+        parentSegments.length > 1 ||
+        (parentSegments.length === 1 && parentSegments[0] !== ENVIRONMENTS_DIR)
+      ) {
+        throw new WorkspaceError('BAD_PATH', 'Environments live at the top level.');
+      }
+      const dir = await resolveInside(this.root, ENVIRONMENTS_DIR);
+      await mkdir(dir, { recursive: true });
+      const slug = uniqueName(slugify(clean, 'environment'), await this.namesIn(dir), ENVIRONMENT_SUFFIX);
+      const path = `${ENVIRONMENTS_DIR}/${slug}`;
+      // Fixed key order (pigeonlab, type, name first) keeps diffs small.
+      const file: EnvironmentFile = {
+        pigeonlab: 1,
+        type: 'environment',
+        name: clean,
+        variables: (data as Partial<EnvironmentFile> | undefined)?.variables ?? [],
+      };
+      const { revision } = await this.write(path, file, null);
+      return { path, revision, data: file };
+    }
 
     if (type === 'collection') {
       if (parentSegments.length !== 0)
@@ -284,7 +323,14 @@ export class Workspace {
 
     const slug = uniqueName(slugify(clean, 'request'), await this.namesIn(dir), REQUEST_SUFFIX);
     const path = `${parentPath}/${slug}`;
-    const file: RequestFile = { method: 'GET', url: '', ...data, pigeonlab: 1, type: 'request', name: clean };
+    const file: RequestFile = {
+      method: 'GET',
+      url: '',
+      ...(data as Partial<RequestFile> | undefined),
+      pigeonlab: 1,
+      type: 'request',
+      name: clean,
+    };
     const { revision } = await this.write(path, file, null);
     return { path, revision, data: file };
   }
@@ -354,16 +400,18 @@ export class Workspace {
     if (!clean) throw new WorkspaceError('BAD_FORMAT', 'A name is required.');
     const segments = pathSegments(path);
 
-    if (kindOf(segments) === 'request') {
+    const fileKind = kindOf(segments);
+    if (isNamedFile(fileKind)) {
+      const suffix = SUFFIX[fileKind];
       const read = await this.read(path);
       const dir = segments.slice(0, -1);
       const current = segments.at(-1) ?? '';
-      const base = slugify(clean, 'request');
+      const base = slugify(clean, fileKind);
       const taken = await this.namesIn(await resolveInside(this.root, dir.join('/')));
       const file =
-        `${base}${REQUEST_SUFFIX}`.toLowerCase() === current.toLowerCase()
+        `${base}${suffix}`.toLowerCase() === current.toLowerCase()
           ? current
-          : uniqueName(base, taken, REQUEST_SUFFIX);
+          : uniqueName(base, taken, suffix);
       const to = [...dir, file].join('/');
       if (to !== path) {
         await rename(await resolveInside(this.root, path), await resolveInside(this.root, to));
@@ -389,13 +437,14 @@ export class Workspace {
   /** Copies a request, folder or collection next to itself, named "<name> copy" (FR-COL-2). */
   async duplicate(path: string): Promise<{ path: string }> {
     const segments = pathSegments(path);
-    if (kindOf(segments) === 'request') {
+    const fileKind = kindOf(segments);
+    if (isNamedFile(fileKind)) {
       const read = await this.read(path);
       const created = await this.create(
-        'request',
+        fileKind,
         segments.slice(0, -1).join('/'),
         `${read.data.name} copy`,
-        read.data as RequestFile,
+        read.data as RequestFile | EnvironmentFile,
       );
       return { path: created.path };
     }
@@ -462,11 +511,74 @@ export class Workspace {
     return inheritFrom(chain);
   }
 
+  /** The workspace's environments, by name (FR-ENV-1). */
+  async environments(): Promise<{ path: string; name: string; error?: string }[]> {
+    const list: { path: string; name: string; error?: string }[] = [];
+    for (const entry of await this.entries(join(this.root, ENVIRONMENTS_DIR))) {
+      if (!entry.isFile() || !entry.name.endsWith(ENVIRONMENT_SUFFIX)) continue;
+      const path = `${ENVIRONMENTS_DIR}/${entry.name}`;
+      try {
+        list.push({ path, name: (await this.read(path)).data.name });
+      } catch (err) {
+        list.push({
+          path,
+          name: entry.name.slice(0, -ENVIRONMENT_SUFFIX.length),
+          error: err instanceof Error ? err.message : 'Invalid file.',
+        });
+      }
+    }
+    return list.sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }),
+    );
+  }
+
+  /**
+   * The variable levels for a request, outermost first: globals, the environment, the collection
+   * and each folder (FR-ENV-2). The request's own variables are added by the caller, which has its
+   * unsaved edits. `path` may be empty (an unsaved request: globals and environment only).
+   */
+  async variables(path: string, environmentPath?: string): Promise<VariableLevel[]> {
+    const levels: VariableLevel[] = [];
+    const workspace = await this.read(WORKSPACE_FILE);
+    levels.push({ scope: 'global', name: 'Globals', variables: workspace.data.variables ?? [] });
+    if (environmentPath) {
+      if (kindOf(pathSegments(environmentPath)) !== 'environment')
+        throw new WorkspaceError('BAD_PATH', 'Not an environment.');
+      const env = await this.read(environmentPath);
+      levels.push({ scope: 'environment', name: env.data.name, variables: env.data.variables ?? [] });
+    }
+    const segments = pathSegments(path);
+    if (segments[0] === COLLECTIONS_DIR && segments.length >= 2) {
+      for (let depth = 2; depth < segments.length; depth++) {
+        try {
+          const meta = await this.readMeta(segments.slice(0, depth));
+          levels.push({
+            scope: depth === 2 ? 'collection' : 'folder',
+            name: meta.data.name,
+            variables: meta.data.variables ?? [],
+          });
+        } catch (err) {
+          if (!(err instanceof WorkspaceError && err.code === 'NOT_FOUND')) throw err;
+        }
+      }
+    }
+    return levels;
+  }
+
   /** Deletes a request file, or a collection or folder directory with everything in it. */
   async remove(path: string): Promise<void> {
     const segments = pathSegments(path);
+    if (kindOf(segments) === 'environment') {
+      await unlink(await resolveInside(this.root, path)).catch((err: NodeJS.ErrnoException) => {
+        if (err.code !== 'ENOENT') throw err;
+      });
+      return;
+    }
     if (segments[0] !== COLLECTIONS_DIR || segments.length < 2) {
-      throw new WorkspaceError('BAD_PATH', 'Only collections, folders and requests can be deleted.');
+      throw new WorkspaceError(
+        'BAD_PATH',
+        'Only collections, folders, requests and environments can be deleted.',
+      );
     }
     const full = await resolveInside(this.root, path);
     let info;
@@ -584,6 +696,7 @@ export class Workspace {
       hash.update('w:missing\n');
     }
     await walk(join(this.root, COLLECTIONS_DIR), 0);
+    await walk(join(this.root, ENVIRONMENTS_DIR), 0);
     return hash.digest('hex').slice(0, 16);
   }
 }

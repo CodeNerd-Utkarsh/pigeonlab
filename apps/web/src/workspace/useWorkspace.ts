@@ -1,12 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { workspaces, type RecentWorkspace, type TreeNode, type WorkspaceInfo } from '../api/client.js';
+import {
+  workspaces,
+  type EnvironmentInfo,
+  type RecentWorkspace,
+  type TreeNode,
+  type WorkspaceInfo,
+} from '../api/client.js';
 
 const STORAGE_KEY = 'pigeonlab.workspace';
 const POLL_MS = 2000;
+/** The active environment is a personal choice, so it lives in the browser, not the workspace. */
+const envKey = (workspacePath: string) => `pigeonlab.environment:${workspacePath}`;
 
 export interface WorkspaceState {
   info: WorkspaceInfo | undefined;
   tree: TreeNode[];
+  environments: EnvironmentInfo[];
+  /** Path of the active environment, if any (FR-ENV-1). Remembered per workspace. */
+  activeEnvironment: string | undefined;
   recent: RecentWorkspace[];
   suggestedPath: string;
   /** Files changed on disk without this app saving them: offer to reload (FR-COL-5). */
@@ -19,6 +30,8 @@ export function useWorkspace(connected: boolean, storage: Storage | undefined) {
   const [state, setState] = useState<WorkspaceState>({
     info: undefined,
     tree: [],
+    environments: [],
+    activeEnvironment: undefined,
     recent: [],
     suggestedPath: '',
     changedOnDisk: false,
@@ -32,17 +45,24 @@ export function useWorkspace(connected: boolean, storage: Storage | undefined) {
     setState((s) => ({ ...s, recent: list.recent, suggestedPath: list.suggestedPath }));
   }, []);
 
-  const reload = useCallback(async (id: string) => {
-    const result = await workspaces.tree(id);
-    known.current = result.fingerprint;
-    setState((s) => ({
-      ...s,
-      info: result.workspace,
-      tree: result.collections,
-      changedOnDisk: false,
-      loading: false,
-    }));
-  }, []);
+  const reload = useCallback(
+    async (id: string) => {
+      const result = await workspaces.tree(id);
+      known.current = result.fingerprint;
+      const remembered = storage?.getItem(envKey(result.workspace.path)) ?? undefined;
+      setState((s) => ({
+        ...s,
+        info: result.workspace,
+        tree: result.collections,
+        environments: result.environments,
+        // Keep the active environment only while it still exists.
+        activeEnvironment: result.environments.some((e) => e.path === remembered) ? remembered : undefined,
+        changedOnDisk: false,
+        loading: false,
+      }));
+    },
+    [storage],
+  );
 
   const open = useCallback(
     async (path: string, create = false) => {
@@ -59,7 +79,14 @@ export function useWorkspace(connected: boolean, storage: Storage | undefined) {
     const id = state.info?.id;
     storage?.removeItem(STORAGE_KEY);
     known.current = undefined;
-    setState((s) => ({ ...s, info: undefined, tree: [], changedOnDisk: false }));
+    setState((s) => ({
+      ...s,
+      info: undefined,
+      tree: [],
+      environments: [],
+      activeEnvironment: undefined,
+      changedOnDisk: false,
+    }));
     if (id) await workspaces.close(id).catch(() => undefined);
     void loadList();
   }, [state.info?.id, storage, loadList]);
@@ -115,7 +142,28 @@ export function useWorkspace(connected: boolean, storage: Storage | undefined) {
     [id, reload],
   );
 
-  return { ...state, open, close, reload, mutate, forget: workspaces.forget, refreshRecent: loadList };
+  const workspacePath = state.info?.path;
+  const setActiveEnvironment = useCallback(
+    (path: string | undefined) => {
+      if (workspacePath) {
+        if (path) storage?.setItem(envKey(workspacePath), path);
+        else storage?.removeItem(envKey(workspacePath));
+      }
+      setState((s) => ({ ...s, activeEnvironment: path }));
+    },
+    [storage, workspacePath],
+  );
+
+  return {
+    ...state,
+    open,
+    close,
+    reload,
+    mutate,
+    setActiveEnvironment,
+    forget: workspaces.forget,
+    refreshRecent: loadList,
+  };
 }
 
 export type WorkspaceApi = ReturnType<typeof useWorkspace>;

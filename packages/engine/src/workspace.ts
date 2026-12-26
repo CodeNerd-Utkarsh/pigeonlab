@@ -19,11 +19,23 @@ export const COLLECTIONS_DIR = 'collections';
 export const COLLECTION_FILE = 'collection.json';
 export const FOLDER_FILE = 'folder.json';
 export const REQUEST_SUFFIX = '.request.json';
+export const ENVIRONMENTS_DIR = 'environments';
+export const ENVIRONMENT_SUFFIX = '.env.json';
 
 export interface WorkspaceFile {
   pigeonlab: 1;
   type: 'workspace';
   name: string;
+  /** Globals: the outermost variable scope (FR-ENV-2). */
+  variables?: KeyValue[];
+}
+
+/** `environments/<slug>.env.json`; one is active at a time (FR-ENV-1). */
+export interface EnvironmentFile {
+  pigeonlab: 1;
+  type: 'environment';
+  name: string;
+  variables?: KeyValue[];
 }
 
 /**
@@ -39,6 +51,7 @@ export interface Container {
   description?: string;
   auth?: StoredAuth;
   headers?: KeyValue[];
+  variables?: KeyValue[];
 }
 
 export interface CollectionFile extends Container {
@@ -73,9 +86,11 @@ export interface RequestFile {
   body?: StoredBody;
   auth?: StoredAuth;
   settings?: RequestSettings;
+  /** Request variables: the innermost scope (FR-ENV-2). */
+  variables?: KeyValue[];
 }
 
-export type FormatFile = WorkspaceFile | CollectionFile | FolderFile | RequestFile;
+export type FormatFile = WorkspaceFile | EnvironmentFile | CollectionFile | FolderFile | RequestFile;
 
 export class FormatError extends Error {
   constructor(message: string) {
@@ -112,6 +127,7 @@ export function parseFormatFile(value: unknown, expected: FormatFile['type']): F
   if (typeof value['name'] !== 'string' || !value['name'].trim())
     throw new FormatError('"name" is required.');
   checkKeyValues(value['headers'], 'headers');
+  checkKeyValues(value['variables'], 'variables');
   if (
     value['auth'] !== undefined &&
     !(isObject(value['auth']) && typeof value['auth']['type'] === 'string')

@@ -121,14 +121,14 @@ type Dialog =
   | { kind: 'move'; node: TreeNode }
   | { kind: 'settings'; node: TreeNode };
 
-interface MenuItem {
+export interface MenuItem {
   label: string;
   run: () => void;
   danger?: boolean;
 }
 
 /** A small popup menu for a tree row; closes on outside click, Esc or after a choice. */
-function NodeMenu({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
+export function NodeMenu({ items, onClose }: { items: MenuItem[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.querySelector('button')?.focus();
