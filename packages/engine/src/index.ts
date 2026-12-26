@@ -14,7 +14,7 @@ export function defaultUserAgent(version: string = ENGINE_VERSION): string {
   return `PigeonLab/${version}`;
 }
 
-/** Sends a request (FR-REQ-1..3). The `User-Agent` defaults to `PigeonLab/<version>`. */
+/** Sends a request (FR-REQ-1..4). The `User-Agent` defaults to `PigeonLab/<version>`. */
 export async function sendRequest(
   spec: RequestSpec,
   options: Partial<SendOptions> = {},
@@ -22,6 +22,15 @@ export async function sendRequest(
   return await send(spec, { userAgent: options.userAgent ?? defaultUserAgent() });
 }
 
+export {
+  RAW_CONTENT_TYPES,
+  encodeBody,
+  newBoundary,
+  type EncodedBody,
+  type MultipartField,
+  type RawLanguage,
+  type RequestBody,
+} from './body.js';
 export { EngineError, type EngineErrorCode } from './errors.js';
 export {
   STANDARD_METHODS,

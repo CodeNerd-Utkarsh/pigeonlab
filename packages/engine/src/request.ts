@@ -1,3 +1,4 @@
+import { encodeBody, type RequestBody } from './body.js';
 import { EngineError } from './errors.js';
 
 /** The standard methods offered in the UI (FR-REQ-1). Any other valid HTTP token works as a custom method. */
@@ -20,6 +21,8 @@ export interface RequestSpec {
   params?: KeyValue[];
   /** Sent in order. The same name may appear more than once. */
   headers?: KeyValue[];
+  /** Defaults to no body. Any method may carry one. */
+  body?: RequestBody;
 }
 
 /** A validated request, ready to send. */
@@ -28,6 +31,8 @@ export interface PreparedRequest {
   url: URL;
   /** Header name → values, in the order given. Names keep the user's spelling. */
   headers: Record<string, string[]>;
+  /** The encoded body, if any. */
+  body?: Uint8Array;
 }
 
 // RFC 9110 §5.6.2 token characters.
@@ -96,11 +101,36 @@ export function buildHeaders(headers: KeyValue[] | undefined, userAgent: string)
   return result;
 }
 
-/** Validates a request and turns it into what goes on the wire. Throws `EngineError` for bad input. */
-export function prepareRequest(spec: RequestSpec, userAgent: string): PreparedRequest {
-  return {
+function findHeader(headers: Record<string, string[]>, name: string): string | undefined {
+  return Object.keys(headers).find((key) => key.toLowerCase() === name);
+}
+
+function dropHeader(headers: Record<string, string[]>, name: string): void {
+  for (const key of Object.keys(headers)) if (key.toLowerCase() === name) delete headers[key];
+}
+
+/**
+ * Validates a request and turns it into what goes on the wire. Throws `EngineError` for bad input.
+ *
+ * The engine owns message framing: any `Content-Length` or `Transfer-Encoding` the user set is replaced, since
+ * a wrong one makes the request hang or be cut short. A user's `Content-Type` wins, except for multipart bodies,
+ * which need the engine's boundary.
+ */
+export function prepareRequest(spec: RequestSpec, userAgent: string, boundary?: string): PreparedRequest {
+  const headers = buildHeaders(spec.headers, userAgent);
+  dropHeader(headers, 'content-length');
+  dropHeader(headers, 'transfer-encoding');
+  const prepared: PreparedRequest = {
     method: normalizeMethod(spec.method),
     url: buildUrl(spec.url, spec.params),
-    headers: buildHeaders(spec.headers, userAgent),
+    headers,
   };
+  const encoded = encodeBody(spec.body, boundary);
+  if (encoded) {
+    if (encoded.required) dropHeader(headers, 'content-type');
+    if (!findHeader(headers, 'content-type')) headers['Content-Type'] = [encoded.contentType];
+    headers['Content-Length'] = [String(encoded.bytes.byteLength)];
+    prepared.body = encoded.bytes;
+  }
+  return prepared;
 }
