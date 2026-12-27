@@ -65,5 +65,23 @@ It needs two tools that CI has: **actionlint** and **shellcheck**
 Individual steps: `npm run lint`, `npm run format:check` (`npm run format` to fix), `npm run typecheck`,
 `npm test`, `npm run build`.
 
+### End-to-end tests
+
+`npm run test:e2e` builds the app and drives it in a real browser with [Playwright](https://playwright.dev)
+(`e2e/`). The tests:
+
+- Use your installed **Google Chrome**, so there's no browser download (`E2E_CHANNEL=msedge` or `chromium` to change it).
+- Start the built server on port 5299 (`E2E_PORT` to change it), with a throwaway data folder.
+- Call only the server's built-in echo endpoint, so they need no network.
+
+They cover first run with the sample workspace, cURL import and history, saving into a collection, and the command
+palette. Run them before a PR that touches the UI. They are not part of CI, which stays small on purpose.
+
+### README media
+
+`npm run media` regenerates the screenshots and the demo GIF in `docs/media/` with the same Playwright setup
+(`e2e/media.spec.ts`; the GIF is encoded in JavaScript, so no ffmpeg is needed). Run it after visible UI changes and
+commit the results.
+
 Dependencies come from the public npm registry (pinned in `.npmrc`). Before committing, check that
 `package-lock.json` contains no other registry URLs.

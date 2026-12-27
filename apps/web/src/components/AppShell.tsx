@@ -1,8 +1,9 @@
+import { CircleHelp, Moon, Sun, SunMoon } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
 import { SIDEBAR, SPLIT, clampShare, clampSidebar, type Layout } from '../layout/layout.js';
 import type { ThemePreference } from '../theme/theme.js';
 import { Logo } from './Logo.js';
-import { Sidebar } from './Sidebar.js';
+import { Sidebar, type SidebarSection } from './Sidebar.js';
 import { Splitter } from './Splitter.js';
 import styles from './AppShell.module.css';
 
@@ -21,8 +22,12 @@ interface AppShellProps {
   request?: ReactNode;
   /** The response viewer. */
   response?: ReactNode;
+  /** Extra controls in the top bar, such as the environment switcher. */
+  headerExtra?: ReactNode;
   /** Sidebar sections with real content, such as history. */
   sidebarPanels?: Parameters<typeof Sidebar>[0]['panels'];
+  sidebarSection?: SidebarSection;
+  onSidebarSection?: (section: SidebarSection) => void;
 }
 
 const THEME_LABEL: Record<ThemePreference, string> = { system: 'System', light: 'Light', dark: 'Dark' };
@@ -33,7 +38,10 @@ const CONNECTION_LABEL: Record<ConnectionState, string> = {
 };
 
 /** Top bar, resizable sidebar, request and response panels, and status bar (FR-UI-1). */
+const THEME_ICON = { system: SunMoon, light: Sun, dark: Moon } as const;
+
 export function AppShell(props: AppShellProps) {
+  const ThemeIcon = THEME_ICON[props.themePreference];
   const { layout, onLayoutChange, themePreference, onCycleTheme, connection, engineVersion } = props;
   const bodyRef = useRef<HTMLDivElement>(null);
   const workRef = useRef<HTMLDivElement>(null);
@@ -46,9 +54,20 @@ export function AppShell(props: AppShellProps) {
       <header className={styles.topbar}>
         <div className={styles.brand}>
           <Logo size={22} title={null} />
-          <span className={styles.wordmark}>PigeonLab</span>
+          <h1 className={styles.wordmark}>PigeonLab</h1>
         </div>
         <div className={styles.topbarActions}>
+          {props.headerExtra}
+          <a
+            className={styles.button}
+            href="https://github.com/CodeNerd-Utkarsh/pigeonlab/blob/main/docs/user-guide.md"
+            target="_blank"
+            rel="noreferrer"
+            title="Open the user guide"
+          >
+            <CircleHelp size={15} aria-hidden="true" />
+            Help
+          </a>
           <button
             type="button"
             className={styles.button}
@@ -56,24 +75,31 @@ export function AppShell(props: AppShellProps) {
             aria-label={`Theme: ${THEME_LABEL[themePreference]}. Change theme`}
             title="Change theme"
           >
-            Theme: {THEME_LABEL[themePreference]}
+            <ThemeIcon size={15} aria-hidden="true" />
+            {THEME_LABEL[themePreference]}
           </button>
         </div>
       </header>
 
       <div className={styles.body} ref={bodyRef}>
-        <Sidebar panels={props.sidebarPanels ?? {}} />
-        <Splitter
-          orientation="vertical"
-          label="Resize sidebar"
-          value={layout.sidebarWidth}
-          min={SIDEBAR.min}
-          max={SIDEBAR.max}
-          step={SIDEBAR.step}
-          valueText={`${layout.sidebarWidth} pixels`}
-          onChange={(w) => onLayoutChange({ ...layout, sidebarWidth: clampSidebar(w) })}
-          valueFromPointer={(x) => x - (bodyRef.current?.getBoundingClientRect().left ?? 0)}
-        />
+        <aside className={styles.side} aria-label="Sidebar">
+          <Sidebar
+            panels={props.sidebarPanels ?? {}}
+            {...(props.sidebarSection ? { active: props.sidebarSection } : {})}
+            {...(props.onSidebarSection ? { onActiveChange: props.onSidebarSection } : {})}
+          />
+          <Splitter
+            orientation="vertical"
+            label="Resize sidebar"
+            value={layout.sidebarWidth}
+            min={SIDEBAR.min}
+            max={SIDEBAR.max}
+            step={SIDEBAR.step}
+            valueText={`${layout.sidebarWidth} pixels`}
+            onChange={(w) => onLayoutChange({ ...layout, sidebarWidth: clampSidebar(w) })}
+            valueFromPointer={(x) => x - (bodyRef.current?.getBoundingClientRect().left ?? 0)}
+          />
+        </aside>
 
         <main className={`${styles.work} ${beside ? styles.beside : styles.below}`} ref={workRef}>
           <section className={styles.request} style={{ flexBasis: sharePercent }} aria-label="Request">

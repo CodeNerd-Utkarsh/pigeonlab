@@ -1,6 +1,7 @@
 .shell {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  /* minmax(0, 1fr): the work area never grows with its content, however large a response is. */
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100vh;
   min-width: 1024px; /* NFR-UI: usable from 1024 px */
   background: var(--color-bg);
@@ -24,6 +25,7 @@
 }
 
 .wordmark {
+  margin: 0;
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);
   letter-spacing: -0.01em;
@@ -50,9 +52,17 @@
   background: var(--color-surface-hover);
 }
 
+a.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
 .body {
   display: grid;
-  grid-template-columns: var(--sidebar-width) auto 1fr;
+  grid-template-columns: var(--sidebar-width) auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
 }
 
@@ -197,4 +207,9 @@
 
 .linkButton:hover {
   color: var(--color-text);
+}
+
+/* The sidebar and its resizer share one landmark without changing the layout. */
+.side {
+  display: contents;
 }

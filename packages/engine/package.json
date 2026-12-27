@@ -1,6 +1,6 @@
 {
   "name": "@pigeonlab/engine",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "PigeonLab request engine. No UI or server dependencies.",
   "license": "MIT",
@@ -11,6 +11,22 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./workspace": {
+      "types": "./dist/workspace.d.ts",
+      "default": "./dist/workspace.js"
+    },
+    "./variables": {
+      "types": "./dist/variables.d.ts",
+      "default": "./dist/variables.js"
+    },
+    "./curl": {
+      "types": "./dist/curl.d.ts",
+      "default": "./dist/curl.js"
+    },
+    "./codegen": {
+      "types": "./dist/codegen.d.ts",
+      "default": "./dist/codegen.js"
     }
   },
   "files": [

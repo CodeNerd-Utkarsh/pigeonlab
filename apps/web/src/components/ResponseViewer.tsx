@@ -1,3 +1,4 @@
+import { Check, Copy } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { WireResponse } from '../api/types.js';
 import {
@@ -20,6 +21,9 @@ import { CodeEditor, type CodeLanguage } from './CodeEditor.js';
 import styles from './Viewer.module.css';
 
 type Tab = 'body' | 'headers' | 'cookies' | 'timings' | 'redirects';
+/** Above this many characters, lines are not wrapped: wrapping one huge line would draw all of it. */
+const WRAP_LIMIT = 512 * 1024;
+
 type View = 'pretty' | 'raw' | 'preview' | 'hex';
 
 export const formatMs = (ms: number) =>
@@ -136,7 +140,7 @@ function BodyTab({ res }: { res: WireResponse }) {
             title="Copy this path"
           >
             <code>{path}</code>
-            {copied === 'path' ? ' ✓' : ''}
+            {copied === 'path' ? <Check size={13} aria-label="Copied" /> : null}
           </button>
         ) : null}
         {text ? (
@@ -145,7 +149,15 @@ function BodyTab({ res }: { res: WireResponse }) {
             className={styles.smallButton}
             onClick={() => copy('body', view === 'pretty' ? pretty : text)}
           >
-            {copied === 'body' ? 'Copied ✓' : 'Copy'}
+            {copied === 'body' ? (
+              <>
+                <Check size={14} aria-hidden="true" /> Copied
+              </>
+            ) : (
+              <>
+                <Copy size={14} aria-hidden="true" /> Copy
+              </>
+            )}
           </button>
         ) : null}
         <button type="button" className={styles.smallButton} onClick={save} disabled={bytes.length === 0}>
@@ -167,9 +179,11 @@ function BodyTab({ res }: { res: WireResponse }) {
           <CodeEditor
             key={view}
             label="Response body"
-            language={LANGUAGE[kind]}
+            // Highlighting a body too large to pretty-print costs seconds of parsing for little gain.
+            language={bytes.length <= PRETTY_LIMIT ? LANGUAGE[kind] : 'text'}
             value={view === 'pretty' ? pretty : text}
             readOnly
+            wrap={(view === 'pretty' ? pretty : text).length <= WRAP_LIMIT}
             onPath={setPath}
           />
         </div>
@@ -219,7 +233,7 @@ function HeadersTab({ headers }: { headers: WireResponse['headers'] }) {
                 onClick={() => copy(`${i}`, value)}
                 aria-label={`Copy ${name}`}
               >
-                {copied === `${i}` ? '✓' : 'Copy'}
+                {copied === `${i}` ? <Check size={13} aria-label="Copied" /> : 'Copy'}
               </button>
             </td>
           </tr>

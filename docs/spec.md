@@ -129,7 +129,7 @@ IDs are referenced from `delivery-plan.md` and from GitHub issues.
 - **FR-SRV-1** Listens on `127.0.0.1` only. It is never reachable from the network unless the user opts in explicitly with a warning.
 - **FR-SRV-2** **Protection against malicious websites:** a page open in the user's browser could try to use the local server. The server therefore checks that the `Origin` and `Host` headers are its own (which also blocks DNS rebinding), and requires a random session token created at startup.
 - **FR-SRV-3** The server reads and writes only inside the open workspaces and the user data folder, so file paths cannot escape them (path traversal).
-- **FR-SRV-4** Never logs request or response bodies, header values or secrets.
+- **FR-SRV-4** Never logs request or response bodies, header values or secrets. Logs are structured (pino): JSON lines in production, readable lines on a terminal (`PIGEONLAB_LOG_FORMAT`, `PIGEONLAB_LOG_LEVEL`). Redaction is enforced by the logger (`redact` paths and serializers), not left to call sites, and a test logs fake secrets to prove none get through. Each API call has a request id (`X-Request-Id`) shared by every line it causes.
 - **FR-SRV-5** No telemetry. The only outbound traffic is requests the user sends. Update checks happen only when `update` is run.
 
 ### FR-UI: Application shell
@@ -144,15 +144,16 @@ IDs are referenced from `delivery-plan.md` and from GitHub issues.
 
 ```
 my-workspace/
-├── pigeonlab.json                  # workspace metadata, format version
+├── pigeonlab.json                  # workspace name, format version, global variables
 ├── collections/
 │   └── payments-api/
 │       ├── collection.json         # name, auth, headers, variables
 │       ├── auth/
+│       │   ├── folder.json         # optional: folder name, auth, headers
 │       │   └── login.request.json
 │       └── list-payments.request.json
 ├── environments/
-│   ├── local.env.json
+│   ├── local.env.json              # name, variables; the active one is chosen per user
 │   └── staging.env.json
 └── .pigeonlab/
     └── staging.secrets.json        # git-ignored, user-only permissions

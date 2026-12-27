@@ -1,3 +1,4 @@
+import { Plus, X } from 'lucide-react';
 import { tabTitle, type RequestDraft } from '../request/model.js';
 import styles from './Editor.module.css';
 
@@ -7,22 +8,27 @@ interface RequestTabsProps {
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
   onNew: () => void;
+  /** Opens the import dialog (FR-IMP-1). */
+  onImport?: () => void;
 }
 
 /** Open requests as tabs, with a dot for unsaved changes (FR-REQ-8). */
-export function RequestTabs({ drafts, activeId, onSelect, onClose, onNew }: RequestTabsProps) {
+export function RequestTabs({ drafts, activeId, onSelect, onClose, onNew, onImport }: RequestTabsProps) {
   return (
     <div className={styles.tabbar}>
-      <div className={styles.tabs} role="tablist" aria-label="Open requests">
+      <div className={styles.tabs} role="list" aria-label="Open requests">
         {drafts.map((draft) => {
           const title = tabTitle(draft);
           const selected = draft.id === activeId;
           return (
-            <div key={draft.id} className={`${styles.tab} ${selected ? styles.tabActive : ''}`}>
+            <div
+              key={draft.id}
+              role="listitem"
+              className={`${styles.tab} ${selected ? styles.tabActive : ''}`}
+            >
               <button
                 type="button"
-                role="tab"
-                aria-selected={selected}
+                aria-current={selected ? 'page' : undefined}
                 className={styles.tabButton}
                 onClick={() => onSelect(draft.id)}
                 onAuxClick={(e) => {
@@ -45,7 +51,7 @@ export function RequestTabs({ drafts, activeId, onSelect, onClose, onNew }: Requ
                 title="Close"
                 onClick={() => onClose(draft.id)}
               >
-                ×
+                <X size={14} aria-hidden="true" />
               </button>
             </div>
           );
@@ -58,8 +64,18 @@ export function RequestTabs({ drafts, activeId, onSelect, onClose, onNew }: Requ
         aria-label="New request"
         title="New request"
       >
-        +
+        <Plus size={16} aria-hidden="true" />
       </button>
+      {onImport ? (
+        <button
+          type="button"
+          className={styles.importButton}
+          onClick={onImport}
+          title="Import a cURL command or a collection"
+        >
+          Import
+        </button>
+      ) : null}
     </div>
   );
 }

@@ -12,11 +12,25 @@ import {
   type LanguageSupport,
 } from '@codemirror/language';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
-import { Compartment, EditorState, type Extension } from '@codemirror/state';
+import { Compartment, EditorState, StateEffect, type Extension } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
-import { EditorView, keymap, lineNumbers, placeholder as placeholderExt } from '@codemirror/view';
+import {
+  Decoration,
+  EditorView,
+  MatchDecorator,
+  ViewPlugin,
+  hoverTooltip,
+  keymap,
+  lineNumbers,
+  placeholder as placeholderExt,
+  type DecorationSet,
+  type ViewUpdate,
+} from '@codemirror/view';
+import { createRoot } from 'react-dom/client';
+import { describe, type VariablesView } from '../variables/context.js';
+import { VariableCard } from './VariableHint.js';
 import { tags } from '@lezer/highlight';
-import { useEffect, useRef } from 'react';
+import { createElement, useEffect, useRef } from 'react';
 import styles from './Editor.module.css';
 
 export type CodeLanguage = 'json' | 'xml' | 'html' | 'text';
@@ -53,7 +67,76 @@ const theme = EditorView.theme({
     backgroundColor: 'var(--color-accent-subtle) !important',
   },
   '.cm-placeholder': { color: 'var(--color-text-subtle)' },
+  '.cm-variable': { borderRadius: '3px' },
+  '.cm-variable-known': { backgroundColor: 'color-mix(in srgb, var(--color-success) 22%, transparent)' },
+  '.cm-variable-missing': {
+    backgroundColor: 'color-mix(in srgb, var(--color-danger) 22%, transparent)',
+    boxShadow: 'inset 0 -2px 0 var(--color-danger)',
+  },
+  '.cm-tooltip': { border: 'none', backgroundColor: 'transparent' },
 });
+
+/** Asks the variable highlighter to redraw, after the variables in effect change. */
+const variablesChanged = StateEffect.define<null>();
+
+/** Highlights `{{variables}}` and shows their value on hover (FR-ENV-3, FR-ENV-4). */
+function variableExtensions(lookup: () => VariablesView | undefined): Extension {
+  const marks = {
+    known: Decoration.mark({ class: 'cm-variable cm-variable-known' }),
+    missing: Decoration.mark({ class: 'cm-variable cm-variable-missing' }),
+  };
+  const matcher = new MatchDecorator({
+    regexp: /\{\{\s*([^{}]+?)\s*\}\}/g,
+    decoration: (match) => {
+      const view = lookup();
+      return view && describe(match[1]!, view).kind !== 'missing' ? marks.known : marks.missing;
+    },
+  });
+  const highlighter = ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet;
+      constructor(view: EditorView) {
+        this.decorations = matcher.createDeco(view);
+      }
+      update(update: ViewUpdate) {
+        const redraw = update.transactions.some((t) => t.effects.some((e) => e.is(variablesChanged)));
+        this.decorations = redraw
+          ? matcher.createDeco(update.view)
+          : matcher.updateDeco(update, this.decorations);
+      }
+    },
+    { decorations: (plugin) => plugin.decorations },
+  );
+  const hover = hoverTooltip((view, pos) => {
+    const variables = lookup();
+    if (!variables) return null;
+    const line = view.state.doc.lineAt(pos);
+    for (const match of line.text.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)) {
+      const from = line.from + match.index;
+      const to = from + match[0].length;
+      if (pos < from || pos > to) continue;
+      const name = match[1]!;
+      return {
+        pos: from,
+        end: to,
+        above: false,
+        create: () => {
+          const dom = document.createElement('div');
+          const root = createRoot(dom);
+          root.render(
+            createElement(VariableCard, {
+              name,
+              info: describe(name, variables),
+            }),
+          );
+          return { dom, destroy: () => setTimeout(() => root.unmount()) };
+        },
+      };
+    }
+    return null;
+  });
+  return [highlighter, hover];
+}
 
 const VALUE_NODES = new Set(['Object', 'Array', 'String', 'Number', 'True', 'False', 'Null']);
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
@@ -98,10 +181,14 @@ interface CodeEditorProps {
   onChange?: (value: string) => void;
   language: CodeLanguage;
   readOnly?: boolean;
+  /** Wrap long lines (default). Off for very large text, so only the visible part of a long line is drawn. */
+  wrap?: boolean;
   label: string;
   placeholder?: string;
   /** For JSON: called with the path of the value under the cursor. */
   onPath?: (path: string | undefined) => void;
+  /** Highlights `{{variables}}` against these, with a card on hover. */
+  variables?: VariablesView;
 }
 
 /** A CodeMirror 6 editor with syntax highlighting, folding, search and undo (FR-REQ-4). */
@@ -110,9 +197,11 @@ export function CodeEditor({
   onChange,
   language,
   readOnly = false,
+  wrap = true,
   label,
   placeholder,
   onPath,
+  variables,
 }: CodeEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(undefined);
@@ -120,6 +209,12 @@ export function CodeEditor({
   const onChangeRef = useRef(onChange);
   const onPathRef = useRef(onPath);
   const languageRef = useRef(language);
+  const variablesRef = useRef(variables);
+  const withVariables = variables !== undefined;
+  useEffect(() => {
+    variablesRef.current = variables;
+    view.current?.dispatch({ effects: variablesChanged.of(null) });
+  }, [variables]);
   useEffect(() => {
     onChangeRef.current = onChange;
     onPathRef.current = onPath;
@@ -139,8 +234,9 @@ export function CodeEditor({
       keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap, ...searchKeymap]),
       languageSlot.current.of(LANGUAGES[language]()),
       EditorState.readOnly.of(readOnly),
-      EditorView.lineWrapping,
-      EditorView.contentAttributes.of({ 'aria-label': label }),
+      ...(wrap ? [EditorView.lineWrapping] : []),
+      // An explicit tabindex: the editor is the keyboard's way into its scrolling area (axe: scrollable-region-focusable).
+      EditorView.contentAttributes.of({ 'aria-label': label, tabindex: '0' }),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) onChangeRef.current?.(update.state.doc.toString());
         if (
@@ -152,6 +248,7 @@ export function CodeEditor({
         }
       }),
       theme,
+      ...(withVariables ? [variableExtensions(() => variablesRef.current)] : []),
       ...(placeholder ? [placeholderExt(placeholder)] : []),
     ];
     view.current = new EditorView({
@@ -161,7 +258,7 @@ export function CodeEditor({
     return () => view.current?.destroy();
     // The editor is created once; value and language changes are applied below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readOnly]);
+  }, [readOnly, withVariables, wrap]);
 
   useEffect(() => {
     view.current?.dispatch({ effects: languageSlot.current.reconfigure(LANGUAGES[language]()) });

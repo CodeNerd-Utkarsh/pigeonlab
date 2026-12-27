@@ -1,11 +1,14 @@
 import type {
   Auth,
   RawLanguage,
+  RequestFile,
   RequestSettings,
+  StoredBody,
   WireBody,
   WireMultipartField,
   WireRequest,
 } from '../api/types.js';
+import type { StoredAuth } from '@pigeonlab/engine/workspace';
 
 /** One editable row of a key-value table. */
 export interface Row {
@@ -13,6 +16,8 @@ export interface Row {
   name: string;
   value: string;
   enabled: boolean;
+  /** Environment and global variables only: stored outside the workspace files (FR-ENV-5). */
+  secret?: boolean;
 }
 
 export interface FileValue {
@@ -28,7 +33,8 @@ export interface MultipartRow extends Row {
 }
 
 export type BodyMode = 'none' | 'raw' | 'urlencoded' | 'multipart' | 'binary';
-export type AuthMode = Auth['type'];
+/** `inherit` takes the collection's or folder's auth (FR-COL-3); outside a collection it sends none. */
+export type AuthMode = Auth['type'] | 'inherit';
 
 /**
  * A request as edited in the UI. Every body and auth type keeps its own values, so switching the type back and
@@ -64,8 +70,12 @@ export interface RequestDraft {
     proxyUrl: string;
     caCertificates: string;
   };
+  /** Request variables: the innermost scope (FR-ENV-2). */
+  variables: Row[];
   /** True once edited since it was opened (FR-REQ-8). */
   dirty: boolean;
+  /** The workspace file this tab was opened from or saved to, if any (FR-COL-4). */
+  source?: { workspaceId: string; path: string; revision: string };
 }
 
 export const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const;
@@ -86,7 +96,7 @@ export function newDraft(): RequestDraft {
     headers: [],
     body: { mode: 'none', raw: { language: 'json', text: '' }, urlencoded: [], multipart: [] },
     auth: {
-      mode: 'none',
+      mode: 'inherit',
       basic: { username: '', password: '' },
       bearer: { token: '' },
       apikey: { name: 'X-API-Key', value: '', in: 'header' },
@@ -100,6 +110,7 @@ export function newDraft(): RequestDraft {
       proxyUrl: '',
       caCertificates: '',
     },
+    variables: [],
     dirty: false,
   };
 }
@@ -226,6 +237,7 @@ export function fromWire(wire: WireRequest): RequestDraft {
   }
   if (body?.type === 'binary') draft.body = { ...draft.body, mode: 'binary' };
   const auth = wire.auth;
+  if (auth?.type === 'none') draft.auth = { ...draft.auth, mode: 'none' };
   if (auth?.type === 'basic')
     draft.auth = {
       ...draft.auth,
@@ -252,4 +264,166 @@ export function fromWire(wire: WireRequest): RequestDraft {
     };
   }
   return draft;
+}
+
+/** The request file to save for a draft (FR-COL-4). File contents are not stored, only file names. */
+export function toRequestFile(draft: RequestDraft, name = draft.name): RequestFile {
+  const wire = toWire(draft);
+  let body: StoredBody | undefined;
+  if (wire.body?.type === 'binary') {
+    body = {
+      type: 'binary',
+      ...(draft.body.binary?.fileName ? { fileName: draft.body.binary.fileName } : {}),
+      ...(wire.body.contentType ? { contentType: wire.body.contentType } : {}),
+    };
+  } else if (wire.body?.type === 'multipart') {
+    body = {
+      type: 'multipart',
+      fields: wire.body.fields.map((f) =>
+        f.kind === 'file'
+          ? {
+              kind: 'file',
+              name: f.name,
+              fileName: f.fileName,
+              ...(f.contentType ? { contentType: f.contentType } : {}),
+              ...(f.enabled === false ? { enabled: false } : {}),
+            }
+          : f,
+      ),
+    };
+  } else {
+    body = wire.body;
+  }
+  const settings = changedSettings(draft);
+  const variables = draft.variables
+    .filter((v) => v.name.trim())
+    .map((v) => ({ name: v.name, value: v.value, ...(v.enabled ? {} : { enabled: false }) }));
+  const settingsPart = settings ? { settings } : {};
+  const params = draft.disabledParams
+    .filter((r) => r.name || r.value)
+    .map((r) => ({ name: r.name, value: r.value, enabled: false }));
+  return {
+    pigeonlab: 1,
+    type: 'request',
+    name,
+    method: wire.method,
+    url: wire.url,
+    ...(params.length ? { params } : {}),
+    // `enabled` is written only when off: the default stays out of diffs.
+    ...(wire.headers?.length
+      ? { headers: wire.headers.map(({ enabled, ...h }) => (enabled === false ? { ...h, enabled } : h)) }
+      : {}),
+    ...(body && body.type !== 'none' ? { body } : {}),
+    // No `auth` in the file means inherit; an explicit `none` sends no credentials (FR-COL-3).
+    ...(draft.auth.mode === 'inherit' ? {} : { auth: wire.auth }),
+    ...settingsPart,
+    ...(variables.length ? { variables } : {}),
+  };
+}
+
+/** Only the settings that differ from the defaults, so request files stay small (FR-COL-4). */
+function changedSettings(draft: RequestDraft): RequestSettings | undefined {
+  const s = draft.settings;
+  const d = newDraft().settings;
+  const out: RequestSettings = {
+    ...(s.timeoutMs !== d.timeoutMs ? { timeoutMs: s.timeoutMs } : {}),
+    ...(s.followRedirects !== d.followRedirects ? { followRedirects: s.followRedirects } : {}),
+    ...(s.maxRedirects !== d.maxRedirects ? { maxRedirects: s.maxRedirects } : {}),
+    ...(s.verifyTls !== d.verifyTls ? { verifyTls: s.verifyTls } : {}),
+    ...(s.proxy !== d.proxy
+      ? { proxy: s.proxy === 'url' ? { mode: 'url', url: s.proxyUrl } : { mode: s.proxy } }
+      : {}),
+    ...(s.caCertificates.trim() ? { caCertificates: s.caCertificates } : {}),
+  };
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** A draft for a request file, linked to it so Save writes back (FR-COL-4). */
+export function fromRequestFile(
+  file: RequestFile,
+  source?: NonNullable<RequestDraft['source']>,
+): RequestDraft {
+  const body = file.body;
+  const wireBody: WireBody | undefined =
+    body?.type === 'binary'
+      ? { type: 'binary', dataBase64: '', ...(body.contentType ? { contentType: body.contentType } : {}) }
+      : body?.type === 'multipart'
+        ? {
+            type: 'multipart',
+            fields: body.fields.map((f): WireMultipartField =>
+              f.kind === 'file' ? { ...f, dataBase64: '' } : f,
+            ),
+          }
+        : body;
+  const draft = fromWire({
+    method: file.method,
+    url: file.url,
+    ...(file.headers ? { headers: file.headers } : {}),
+    ...(wireBody ? { body: wireBody } : {}),
+    ...(file.auth && file.auth.type !== 'inherit' ? { auth: file.auth } : {}),
+    ...(file.settings ? { settings: file.settings } : {}),
+  });
+  draft.name = file.name;
+  draft.disabledParams = (file.params ?? [])
+    .filter((p) => p.enabled === false)
+    .map((p) => ({ id: newId(), name: p.name, value: p.value, enabled: false }));
+  draft.variables = (file.variables ?? []).map((v) => ({
+    id: newId(),
+    name: v.name,
+    value: v.value,
+    enabled: v.enabled !== false,
+  }));
+  if (source) draft.source = source;
+  return draft;
+}
+
+/** The editor's auth state for a stored auth; none stored means inherit (FR-COL-3). */
+export function authStateFrom(
+  stored: StoredAuth | undefined,
+  fallback: AuthMode = 'inherit',
+): RequestDraft['auth'] {
+  const state = newDraft().auth;
+  if (!stored) return { ...state, mode: fallback };
+  switch (stored.type) {
+    case 'basic':
+      return { ...state, mode: 'basic', basic: { username: stored.username, password: stored.password } };
+    case 'bearer':
+      return { ...state, mode: 'bearer', bearer: { token: stored.token } };
+    case 'apikey':
+      return { ...state, mode: 'apikey', apikey: { name: stored.name, value: stored.value, in: stored.in } };
+    default:
+      return { ...state, mode: stored.type };
+  }
+}
+
+/** The auth to store for an editor state; `inherit` stores nothing. */
+export function storedAuthFrom(state: RequestDraft['auth']): StoredAuth | undefined {
+  return state.mode === 'inherit' ? undefined : wireAuth(state);
+}
+
+/** Editable rows for stored `{ name, value, enabled? }` pairs. */
+export function rowsFromPairs(
+  pairs: { name: string; value: string; enabled?: boolean; secret?: boolean }[] | undefined,
+): Row[] {
+  return (pairs ?? []).map((p) => ({
+    id: newId(),
+    name: p.name,
+    value: p.value,
+    enabled: p.enabled !== false,
+    ...(p.secret ? { secret: true } : {}),
+  }));
+}
+
+/** Pairs to store for editable rows: nameless rows dropped, `enabled` written only when off. */
+export function pairsFromRows(
+  rows: Row[],
+): { name: string; value: string; enabled?: boolean; secret?: boolean }[] {
+  return rows
+    .filter((r) => r.name.trim())
+    .map((r) => ({
+      name: r.name,
+      value: r.value,
+      ...(r.enabled ? {} : { enabled: false }),
+      ...(r.secret ? { secret: true } : {}),
+    }));
 }

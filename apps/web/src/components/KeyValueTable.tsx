@@ -1,6 +1,8 @@
+import { X } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { newId, type Row } from '../request/model.js';
 import styles from './Editor.module.css';
+import { VariableInput } from './VariableInput.js';
 
 interface KeyValueTableProps<R extends Row> {
   rows: R[];
@@ -61,7 +63,7 @@ export function KeyValueTable<R extends Row>(props: KeyValueTableProps<R>) {
               )}
             </span>
             <span role="cell" className={styles.nameCell}>
-              <input
+              <VariableInput
                 className={styles.input}
                 value={row.name}
                 placeholder={props.namePlaceholder ?? 'Name'}
@@ -80,7 +82,7 @@ export function KeyValueTable<R extends Row>(props: KeyValueTableProps<R>) {
               {renderValue ? (
                 renderValue(row, patch)
               ) : (
-                <input
+                <VariableInput
                   className={styles.input}
                   value={row.value}
                   placeholder={props.valuePlaceholder ?? 'Value'}
@@ -99,7 +101,7 @@ export function KeyValueTable<R extends Row>(props: KeyValueTableProps<R>) {
                   aria-label={`Remove ${row.name || 'row'}`}
                   title="Remove"
                 >
-                  ×
+                  <X size={14} aria-hidden="true" />
                 </button>
               )}
             </span>

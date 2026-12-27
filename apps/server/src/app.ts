@@ -2,10 +2,13 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import { ENGINE_VERSION } from '@pigeonlab/engine';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import { originsFromEnv, registerSecurity } from './security.js';
 import { HistoryStore, dataDir, registerHistory } from './history.js';
 import { registerSend, withoutCredentials } from './send.js';
+import { registerWorkspaces } from './workspace/routes.js';
+import { registerEcho } from './echo.js';
+import { RequestLog, loggerOptions, requestId, safeUrl } from './logging.js';
 
 /** Built UI, relative to `apps/server/dist` (or `src` under tsx). */
 const DEFAULT_WEB_ROOT = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -19,17 +22,29 @@ export interface AppOptions {
   extraOrigins?: string[];
   /** The user data folder (history lives here). Defaults to `PIGEONLAB_DATA_DIR` or the OS default. */
   dataDir?: string;
+  /** Logger settings; defaults to readable lines at `PIGEONLAB_LOG_LEVEL` (info). Tests pass `false`. */
+  logger?: FastifyServerOptions['logger'];
 }
 
 export async function buildApp(options: AppOptions = {}): Promise<FastifyInstance> {
-  // Logging stays at `warn`: the server must never log request/response bodies or secrets (FR-SRV-4).
-  const app = Fastify({ logger: { level: 'warn' } });
+  // Structured pino logs, redacted at the logger (FR-SRV-4). Every API call gets a request id,
+  // echoed in `X-Request-Id` and carried by each log line it causes.
+  const app = Fastify({
+    logger: options.logger ?? loggerOptions(),
+    logController: new RequestLog(),
+    genReqId: requestId,
+  });
+  app.addHook('onSend', async (request, reply) => {
+    reply.header('x-request-id', request.id);
+  });
 
   registerSecurity(app, {
     ...(options.token ? { token: options.token } : {}),
     extraOrigins: options.extraOrigins ?? originsFromEnv(),
   });
-  const history = new HistoryStore(options.dataDir ?? dataDir());
+  const userData = options.dataDir ?? dataDir();
+  const history = new HistoryStore(userData);
+  registerWorkspaces(app, { dataDir: userData });
   registerHistory(app, history);
   registerSend(app, {
     // Recording never delays or breaks a send.
@@ -51,9 +66,34 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
               error: { code: record.error.code, message: record.error.message },
               request: record.request,
             };
+      // One line per outgoing request, on the API call's logger so both share its request id:
+      // where it went and how it ended, never what it carried (FR-SRV-4).
+      if ('response' in record) {
+        const r = record.response;
+        record.log.info(
+          {
+            target: { method: r.method, url: safeUrl(r.url) },
+            statusCode: r.status,
+            durationMs: Math.round(r.timings.total),
+          },
+          'request sent',
+        );
+      } else {
+        record.log.warn(
+          {
+            target: { method: record.request.method.toUpperCase(), url: safeUrl(record.request.url) },
+            errorCode: record.error.code,
+          },
+          'request failed',
+        );
+      }
       history.add(entry).catch(() => app.log.warn('Could not write the history file.'));
     },
   });
+
+  app.log.info({ dataDir: userData }, 'data folder');
+
+  await registerEcho(app);
 
   app.get('/api/health', async () => ({ ok: true, name: 'PigeonLab', engine: ENGINE_VERSION }));
 
