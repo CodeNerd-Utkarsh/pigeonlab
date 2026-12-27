@@ -1,3 +1,4 @@
+import type { BundleFile } from '@pigeonlab/engine/workspace';
 import type { VariableLevel } from '@pigeonlab/engine/variables';
 import type { Inherited } from '@pigeonlab/engine/workspace';
 import type { WireError, WireRequest, WireResponse } from './types.js';
@@ -196,6 +197,10 @@ export const workspaces = {
     api<{ path: string; fingerprint: string }>('POST', `${ws(id)}/duplicate`, { path }),
   move: (id: string, path: string, parent: string) =>
     api<{ path: string; fingerprint: string }>('POST', `${ws(id)}/move`, { path, parent }),
+  exportBundle: (id: string, path: string) =>
+    api<BundleFile>('GET', `${ws(id)}/bundle?path=${encodeURIComponent(path)}`),
+  importBundle: (id: string, bundle: unknown) =>
+    api<{ path: string; requests: number; fingerprint: string }>('POST', `${ws(id)}/bundle`, { bundle }),
   inherited: (id: string, path: string) =>
     api<Inherited>('GET', `${ws(id)}/inherited?path=${encodeURIComponent(path)}`),
 };

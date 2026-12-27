@@ -734,3 +734,16 @@
   padding-bottom: 6px;
   font-size: var(--font-size-md);
 }
+
+.success {
+  margin: var(--space-2) 0 0;
+  color: var(--color-success);
+  font-size: var(--font-size-sm);
+}
+
+.fileInput {
+  display: block;
+  margin-bottom: var(--space-3);
+  font: inherit;
+  font-size: var(--font-size-sm);
+}

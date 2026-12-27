@@ -166,7 +166,9 @@ export function parseFormatFile(value: unknown, expected: FormatFile['type']): F
 
 /** Stable, diff-friendly JSON: two-space indent and a final newline (FR-COL-4). */
 export function serializeFormatFile(file: FormatFile): string {
-  return `${JSON.stringify(file, null, 2)}\n`;
+  // A fixed head (version, type, name) keeps files easy to read and diffs stable, whatever built them.
+  const { pigeonlab, type, name, ...rest } = file;
+  return `${JSON.stringify({ pigeonlab, type, name, ...rest }, null, 2)}\n`;
 }
 
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
@@ -235,4 +237,50 @@ export function applyInherited<T extends { headers?: KeyValue[]; auth?: StoredAu
   const auth: Auth =
     !ownAuth || ownAuth.type === 'inherit' ? (inherited.auth?.auth ?? { type: 'none' }) : ownAuth;
   return { ...request, headers, auth };
+}
+
+/** A folder or request inside a bundle; folders carry their own items (FR-IMP-3). */
+export type BundleItem = (FolderFile & { items: BundleItem[] }) | RequestFile;
+
+/** A whole collection in one file, for sharing outside git (FR-IMP-3). Secrets are never included. */
+export interface BundleFile {
+  pigeonlab: 1;
+  type: 'bundle';
+  exportedAt: string;
+  collection: CollectionFile & { items: BundleItem[] };
+}
+
+/** The file name a bundle is saved as. */
+export const BUNDLE_SUFFIX = '.pigeonlab.json';
+
+const MAX_BUNDLE_ITEMS = 10_000;
+
+/** Checks a parsed bundle: every collection, folder and request against format v1. */
+export function parseBundle(value: unknown): BundleFile {
+  if (!isObject(value)) throw new FormatError('Expected a JSON object.');
+  if (value['pigeonlab'] !== FORMAT_VERSION || value['type'] !== 'bundle') {
+    throw new FormatError('Not a PigeonLab collection bundle: "type": "bundle" is missing.');
+  }
+  let count = 0;
+  const items = (list: unknown, where: string): void => {
+    if (!Array.isArray(list)) throw new FormatError(`${where}: "items" must be a list.`);
+    for (const item of list) {
+      if (++count > MAX_BUNDLE_ITEMS) throw new FormatError('The bundle has too many items.');
+      if (!isObject(item)) throw new FormatError(`${where}: every item must be an object.`);
+      const type = item['type'] === 'folder' ? 'folder' : 'request';
+      try {
+        parseFormatFile(item, type);
+      } catch (err) {
+        throw new FormatError(`${where} › ${String(item['name'] ?? '?')}: ${(err as Error).message}`);
+      }
+      if (type === 'folder') items(item['items'], `${where} › ${String(item['name'])}`);
+    }
+  };
+  const collection = value['collection'];
+  parseFormatFile(collection, 'collection');
+  items(
+    (collection as Record<string, unknown>)['items'],
+    String((collection as Record<string, unknown>)['name']),
+  );
+  return value as unknown as BundleFile;
 }
