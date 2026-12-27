@@ -1,3 +1,4 @@
+import { looksLikeCurl } from '@pigeonlab/engine/curl';
 import { VariableInput } from './VariableInput.js';
 import type { Inherited } from '@pigeonlab/engine/workspace';
 import { useMemo, useState } from 'react';
@@ -40,6 +41,8 @@ interface RequestEditorProps {
   onSend: () => void;
   /** Save to the workspace (Ctrl/⌘ + S). */
   onSave?: () => void;
+  /** A cURL command was pasted into the URL field (FR-IMP-1). */
+  onPasteCurl?: (command: string) => void;
   /** Headers and auth from the collection and folders around a saved request (FR-COL-3). */
   inherited?: Inherited | undefined;
   onCancel: () => void;
@@ -53,6 +56,7 @@ export function RequestEditor({
   onSend,
   onCancel,
   onSave,
+  onPasteCurl,
   inherited,
 }: RequestEditorProps) {
   const [section, setSection] = useState<Section>('params');
@@ -144,11 +148,18 @@ export function RequestEditor({
         <VariableInput
           className={styles.url}
           value={draft.url}
-          placeholder="https://api.example.com/v1/items"
+          placeholder="https://api.example.com/v1/items, or paste a cURL command"
           aria-label="URL"
           spellCheck={false}
           autoComplete="off"
           onChange={(e) => edit({ url: e.target.value })}
+          onPaste={(e) => {
+            const text = e.clipboardData.getData('text');
+            if (onPasteCurl && looksLikeCurl(text)) {
+              e.preventDefault();
+              onPasteCurl(text);
+            }
+          }}
         />
         <button
           type="submit"

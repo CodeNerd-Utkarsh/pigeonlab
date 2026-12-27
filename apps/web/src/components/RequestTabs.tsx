@@ -7,10 +7,12 @@ interface RequestTabsProps {
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
   onNew: () => void;
+  /** Opens the import dialog (FR-IMP-1). */
+  onImport?: () => void;
 }
 
 /** Open requests as tabs, with a dot for unsaved changes (FR-REQ-8). */
-export function RequestTabs({ drafts, activeId, onSelect, onClose, onNew }: RequestTabsProps) {
+export function RequestTabs({ drafts, activeId, onSelect, onClose, onNew, onImport }: RequestTabsProps) {
   return (
     <div className={styles.tabbar}>
       <div className={styles.tabs} role="tablist" aria-label="Open requests">
@@ -60,6 +62,16 @@ export function RequestTabs({ drafts, activeId, onSelect, onClose, onNew }: Requ
       >
         +
       </button>
+      {onImport ? (
+        <button
+          type="button"
+          className={styles.importButton}
+          onClick={onImport}
+          title="Import a cURL command or a collection"
+        >
+          Import
+        </button>
+      ) : null}
     </div>
   );
 }
