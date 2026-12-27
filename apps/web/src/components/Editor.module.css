@@ -651,3 +651,47 @@
   background: var(--color-surface-hover);
   color: var(--color-text);
 }
+
+/* A pigeon in flight while a request is pending (spec §8). Still when motion is reduced. */
+.flight {
+  margin-bottom: var(--space-2);
+  animation: flight 1.6s ease-in-out infinite;
+}
+
+.flight svg {
+  animation: flap 0.4s ease-in-out infinite alternate;
+  transform-origin: 40% 70%;
+}
+
+@keyframes flight {
+  0%,
+  100% {
+    transform: translate(-14px, 2px);
+  }
+  50% {
+    transform: translate(14px, -6px);
+  }
+}
+
+@keyframes flap {
+  from {
+    transform: rotate(-4deg) scaleY(1);
+  }
+  to {
+    transform: rotate(3deg) scaleY(0.92);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flight,
+  .flight svg {
+    animation: none;
+  }
+}
+
+.elapsed {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-regular);
+}

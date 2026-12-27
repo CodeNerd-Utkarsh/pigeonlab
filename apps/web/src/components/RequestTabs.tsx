@@ -15,16 +15,19 @@ interface RequestTabsProps {
 export function RequestTabs({ drafts, activeId, onSelect, onClose, onNew, onImport }: RequestTabsProps) {
   return (
     <div className={styles.tabbar}>
-      <div className={styles.tabs} role="tablist" aria-label="Open requests">
+      <div className={styles.tabs} role="list" aria-label="Open requests">
         {drafts.map((draft) => {
           const title = tabTitle(draft);
           const selected = draft.id === activeId;
           return (
-            <div key={draft.id} className={`${styles.tab} ${selected ? styles.tabActive : ''}`}>
+            <div
+              key={draft.id}
+              role="listitem"
+              className={`${styles.tab} ${selected ? styles.tabActive : ''}`}
+            >
               <button
                 type="button"
-                role="tab"
-                aria-selected={selected}
+                aria-current={selected ? 'page' : undefined}
                 className={styles.tabButton}
                 onClick={() => onSelect(draft.id)}
                 onAuxClick={(e) => {

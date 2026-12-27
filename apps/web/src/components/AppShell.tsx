@@ -50,7 +50,7 @@ export function AppShell(props: AppShellProps) {
       <header className={styles.topbar}>
         <div className={styles.brand}>
           <Logo size={22} title={null} />
-          <span className={styles.wordmark}>PigeonLab</span>
+          <h1 className={styles.wordmark}>PigeonLab</h1>
         </div>
         <div className={styles.topbarActions}>
           {props.headerExtra}
@@ -67,22 +67,24 @@ export function AppShell(props: AppShellProps) {
       </header>
 
       <div className={styles.body} ref={bodyRef}>
-        <Sidebar
-          panels={props.sidebarPanels ?? {}}
-          {...(props.sidebarSection ? { active: props.sidebarSection } : {})}
-          {...(props.onSidebarSection ? { onActiveChange: props.onSidebarSection } : {})}
-        />
-        <Splitter
-          orientation="vertical"
-          label="Resize sidebar"
-          value={layout.sidebarWidth}
-          min={SIDEBAR.min}
-          max={SIDEBAR.max}
-          step={SIDEBAR.step}
-          valueText={`${layout.sidebarWidth} pixels`}
-          onChange={(w) => onLayoutChange({ ...layout, sidebarWidth: clampSidebar(w) })}
-          valueFromPointer={(x) => x - (bodyRef.current?.getBoundingClientRect().left ?? 0)}
-        />
+        <aside className={styles.side} aria-label="Sidebar">
+          <Sidebar
+            panels={props.sidebarPanels ?? {}}
+            {...(props.sidebarSection ? { active: props.sidebarSection } : {})}
+            {...(props.onSidebarSection ? { onActiveChange: props.onSidebarSection } : {})}
+          />
+          <Splitter
+            orientation="vertical"
+            label="Resize sidebar"
+            value={layout.sidebarWidth}
+            min={SIDEBAR.min}
+            max={SIDEBAR.max}
+            step={SIDEBAR.step}
+            valueText={`${layout.sidebarWidth} pixels`}
+            onChange={(w) => onLayoutChange({ ...layout, sidebarWidth: clampSidebar(w) })}
+            valueFromPointer={(x) => x - (bodyRef.current?.getBoundingClientRect().left ?? 0)}
+          />
+        </aside>
 
         <main className={`${styles.work} ${beside ? styles.beside : styles.below}`} ref={workRef}>
           <section className={styles.request} style={{ flexBasis: sharePercent }} aria-label="Request">
