@@ -1,3 +1,4 @@
+import { CodeXml } from 'lucide-react';
 import { looksLikeCurl } from '@pigeonlab/engine/curl';
 import { VariableInput } from './VariableInput.js';
 import type { Inherited } from '@pigeonlab/engine/workspace';
@@ -192,7 +193,7 @@ export function RequestEditor({
             title="Show as cURL, fetch or Python code"
             aria-label="Code"
           >
-            {'</>'}
+            <CodeXml size={16} aria-hidden="true" />
           </button>
         ) : null}
       </form>

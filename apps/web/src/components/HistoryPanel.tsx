@@ -1,3 +1,4 @@
+import { Ellipsis, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { HistoryEntry, HistoryList } from '../api/client.js';
 import { formatMs } from './ResponseViewer.js';
@@ -113,7 +114,7 @@ export function HistoryPanel({
             setLimitText(String(list.limit));
           }}
         >
-          ⋯
+          <Ellipsis size={16} aria-hidden="true" />
         </button>
       </div>
 
@@ -205,7 +206,7 @@ export function HistoryPanel({
                         title="Remove"
                         onClick={() => onRemove(entry.id)}
                       >
-                        ×
+                        <X size={14} aria-hidden="true" />
                       </button>
                     </li>
                   );

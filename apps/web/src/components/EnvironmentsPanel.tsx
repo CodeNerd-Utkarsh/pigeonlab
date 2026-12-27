@@ -1,3 +1,4 @@
+import { Ellipsis, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { workspaces, type EnvironmentInfo } from '../api/client.js';
 import type { WorkspaceApi } from '../workspace/useWorkspace.js';
@@ -84,7 +85,7 @@ export function EnvironmentsPanel({ workspace }: { workspace: WorkspaceApi }) {
           title="New environment"
           onClick={() => setNaming(true)}
         >
-          +
+          <Plus size={16} aria-hidden="true" />
         </button>
       </div>
       {naming ? (
@@ -191,7 +192,7 @@ export function EnvironmentsPanel({ workspace }: { workspace: WorkspaceApi }) {
               aria-expanded={menuFor === env.path}
               onClick={() => setMenuFor(menuFor === env.path ? undefined : env.path)}
             >
-              ⋯
+              <Ellipsis size={16} aria-hidden="true" />
             </button>
             {menuFor === env.path ? (
               <NodeMenu items={menu(env)} onClose={() => setMenuFor(undefined)} />

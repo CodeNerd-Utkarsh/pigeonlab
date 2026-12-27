@@ -1,3 +1,4 @@
+import { Search, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { VariableLevel } from '@pigeonlab/engine/variables';
 import { VariablesContext, type VariablesView } from './variables/context.js';
@@ -615,7 +616,7 @@ export function App() {
                 aria-label="Dismiss"
                 onClick={() => setNotice(undefined)}
               >
-                ×
+                <X size={14} aria-hidden="true" />
               </button>
             </div>
           ) : null}
@@ -656,6 +657,7 @@ export function App() {
             onClick={() => setPalette(true)}
             title="Search and run commands (Ctrl/⌘ K)"
           >
+            <Search size={14} aria-hidden="true" />
             Commands <kbd>⌘K</kbd>
           </button>
           <EnvironmentSwitcher workspace={workspace} />
