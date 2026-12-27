@@ -181,6 +181,8 @@ interface CodeEditorProps {
   onChange?: (value: string) => void;
   language: CodeLanguage;
   readOnly?: boolean;
+  /** Wrap long lines (default). Off for very large text, so only the visible part of a long line is drawn. */
+  wrap?: boolean;
   label: string;
   placeholder?: string;
   /** For JSON: called with the path of the value under the cursor. */
@@ -195,6 +197,7 @@ export function CodeEditor({
   onChange,
   language,
   readOnly = false,
+  wrap = true,
   label,
   placeholder,
   onPath,
@@ -231,7 +234,7 @@ export function CodeEditor({
       keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap, ...searchKeymap]),
       languageSlot.current.of(LANGUAGES[language]()),
       EditorState.readOnly.of(readOnly),
-      EditorView.lineWrapping,
+      ...(wrap ? [EditorView.lineWrapping] : []),
       EditorView.contentAttributes.of({ 'aria-label': label }),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) onChangeRef.current?.(update.state.doc.toString());
@@ -254,7 +257,7 @@ export function CodeEditor({
     return () => view.current?.destroy();
     // The editor is created once; value and language changes are applied below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readOnly, withVariables]);
+  }, [readOnly, withVariables, wrap]);
 
   useEffect(() => {
     view.current?.dispatch({ effects: languageSlot.current.reconfigure(LANGUAGES[language]()) });
