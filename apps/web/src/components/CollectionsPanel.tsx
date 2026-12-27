@@ -86,7 +86,7 @@ function OpenWorkspace({ workspace }: { workspace: WorkspaceApi }) {
       ) : null}
       {workspace.recent.length > 0 ? (
         <section aria-label="Recent workspaces" className={styles.recent}>
-          <h3 className={styles.heading}>Recent</h3>
+          <h2 className={styles.heading}>Recent</h2>
           <ul>
             {workspace.recent.map((r) => (
               <li key={r.path} className={styles.recentItem}>
@@ -195,7 +195,12 @@ export function CollectionsPanel({
   const [dragging, setDragging] = useState<string>();
   const [dropOn, setDropOn] = useState<string>();
 
-  if (workspace.loading) return <p className={styles.muted}>Loading…</p>;
+  if (workspace.loading)
+    return (
+      <p className={styles.muted} aria-live="polite">
+        Opening the workspace…
+      </p>
+    );
   const info = workspace.info;
   if (!info) return <OpenWorkspace workspace={workspace} />;
   const id = info.id;

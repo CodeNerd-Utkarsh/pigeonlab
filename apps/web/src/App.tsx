@@ -95,8 +95,15 @@ export function App() {
 
   // History lives on the server, in the user data folder (FR-HIS).
   const [historyList, setHistoryList] = useState<HistoryList>();
+  const [historyError, setHistoryError] = useState<string>();
   const refreshHistory = useCallback(() => {
-    historyApi.list().then(setHistoryList, () => undefined);
+    historyApi.list().then(
+      (list) => {
+        setHistoryList(list);
+        setHistoryError(undefined);
+      },
+      (err: unknown) => setHistoryError(err instanceof Error ? err.message : 'The server did not answer.'),
+    );
   }, []);
   useEffect(() => {
     if (connection === 'connected') refreshHistory();
@@ -671,6 +678,9 @@ export function App() {
         history: (
           <HistoryPanel
             list={historyList}
+            {...(historyError ? { error: historyError } : {})}
+            onRetry={refreshHistory}
+            connected={connection === 'connected'}
             onOpen={(entry) => tabs.open(fromWire(entry.request))}
             onRemove={(id) => historyAction(historyApi.remove(id))}
             onClear={() => historyAction(historyApi.clear())}

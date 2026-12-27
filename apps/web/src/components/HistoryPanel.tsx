@@ -5,6 +5,11 @@ import styles from './History.module.css';
 
 interface HistoryPanelProps {
   list: HistoryList | undefined;
+  /** Why the list could not be loaded, if it could not (FR-UI-4). */
+  error?: string;
+  onRetry?: () => void;
+  /** False while the local server is unreachable. */
+  connected?: boolean;
   onOpen: (entry: HistoryEntry) => void;
   onRemove: (id: string) => void;
   onClear: () => void;
@@ -27,7 +32,16 @@ function dayLabel(date: Date, now = new Date()): string {
 const shortUrl = (url: string) => url.replace(/^https?:\/\//, '');
 
 /** History grouped by day, searchable; click to open and re-run (FR-HIS-1..3). */
-export function HistoryPanel({ list, onOpen, onRemove, onClear, onLimit }: HistoryPanelProps) {
+export function HistoryPanel({
+  list,
+  error,
+  onRetry,
+  connected = true,
+  onOpen,
+  onRemove,
+  onClear,
+  onLimit,
+}: HistoryPanelProps) {
   const [query, setQuery] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -53,7 +67,29 @@ export function HistoryPanel({ list, onOpen, onRemove, onClear, onLimit }: Histo
     return [...byDay.entries()];
   }, [list, query]);
 
-  if (!list) return <p className={styles.empty}>Loading history…</p>;
+  if (!list && (error || !connected)) {
+    return (
+      <div className={styles.emptyState} role="alert">
+        <p className={styles.emptyTitle}>History is unavailable</p>
+        <p className={styles.emptyHint}>
+          {connected
+            ? `It could not be loaded: ${error}`
+            : 'The local server is not reachable. Is it running?'}
+        </p>
+        {connected && onRetry ? (
+          <button type="button" className={styles.retry} onClick={onRetry}>
+            Try again
+          </button>
+        ) : null}
+      </div>
+    );
+  }
+  if (!list)
+    return (
+      <p className={styles.empty} aria-live="polite">
+        Loading history…
+      </p>
+    );
 
   return (
     <div className={styles.history}>
