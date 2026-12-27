@@ -401,12 +401,60 @@ export function VariablesDialog({
       <form onSubmit={(e) => void save(e)}>
         <div className={styles.dialogBody}>
           {loaded ? (
-            <KeyValueTable
-              label={`${title} variables`}
-              rows={rows}
-              create={(row) => row}
-              onChange={setRows}
-            />
+            <>
+              <KeyValueTable
+                label={`${title} variables`}
+                rows={rows}
+                create={(row) => row}
+                onChange={setRows}
+                renderExtra={(row, update) =>
+                  row.name.trim() || row.secret ? (
+                    <button
+                      type="button"
+                      className={row.secret ? styles.secretOn : styles.secretOff}
+                      aria-pressed={row.secret === true}
+                      aria-label={
+                        row.secret ? `${row.name} is secret. Make it plain` : `Make ${row.name} secret`
+                      }
+                      title={
+                        row.secret
+                          ? 'Secret: masked, and kept in .pigeonlab/ (git-ignored, only you can read it)'
+                          : 'Make secret'
+                      }
+                      onClick={() => update({ secret: !row.secret })}
+                    >
+                      {row.secret ? 'Secret' : 'Plain'}
+                    </button>
+                  ) : null
+                }
+                renderValue={(row, update) =>
+                  row.secret ? (
+                    <input
+                      className={styles.input}
+                      type="password"
+                      value={row.value}
+                      autoComplete="off"
+                      aria-label="Value"
+                      placeholder="Secret value"
+                      onChange={(e) => update({ value: e.target.value })}
+                    />
+                  ) : (
+                    <input
+                      className={styles.input}
+                      value={row.value}
+                      spellCheck={false}
+                      aria-label="Value"
+                      placeholder="Value"
+                      onChange={(e) => update({ value: e.target.value })}
+                    />
+                  )
+                }
+              />
+              <p className={styles.muted}>
+                Secret values are masked and saved only in this workspace’s <code>.pigeonlab/</code> folder,
+                which git ignores and only you can read. Teammates see the name and set their own value.
+              </p>
+            </>
           ) : !error ? (
             <p className={styles.muted}>Loading…</p>
           ) : null}

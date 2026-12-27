@@ -3,7 +3,8 @@ import { SCOPE_LABEL } from '../variables/context.js';
 import styles from './Variables.module.css';
 
 /** The card shown when hovering `{{name}}`: its value and where it comes from (FR-ENV-4). */
-export function VariableCard({ name, info, masked }: { name: string; info: VariableInfo; masked: boolean }) {
+export function VariableCard({ name, info }: { name: string; info: VariableInfo }) {
+  const masked = info.kind === 'defined' && info.secret;
   return (
     <div className={styles.card}>
       <div className={styles.cardName}>{`{{${name}}}`}</div>

@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { readFile, stat } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { pathSegments, resolveInside, WorkspaceError } from './paths.js';
 import { Workspace } from './store.js';
@@ -214,5 +215,33 @@ describe('environments and variables (FR-ENV-1, FR-ENV-2)', () => {
     expect((await ws.duplicate('environments/stage.env.json')).path).toBe('environments/stage-copy.env.json');
     await ws.remove('environments/stage.env.json');
     expect((await ws.environments()).map((e) => e.name)).toEqual(['Local', 'Stage copy']);
+  });
+});
+
+describe('secret variables (FR-ENV-5)', () => {
+  it('keeps secret values out of the workspace files, in a private, git-ignored file', async () => {
+    const root = join(temp(), 'ws');
+    const ws = await Workspace.open(root, { create: true });
+    const env = await ws.create('environment', '', 'Prod', {
+      variables: [
+        { name: 'host', value: 'api.example' },
+        { name: 'token', value: 's3cret', secret: true },
+      ],
+    });
+    const onDisk = await readFile(join(root, env.path), 'utf8');
+    expect(onDisk).not.toContain('s3cret');
+    expect(JSON.parse(onDisk).variables[1]).toEqual({ name: 'token', value: '', secret: true });
+    const secrets = join(root, '.pigeonlab', 'env-prod.secrets.json');
+    expect(JSON.parse(await readFile(secrets, 'utf8'))).toEqual({ values: { token: 's3cret' } });
+    expect(await readFile(join(root, '.pigeonlab', '.gitignore'), 'utf8')).toContain('*');
+    if (process.platform !== 'win32') expect((await stat(secrets)).mode & 0o777).toBe(0o600);
+
+    // Reads, and so sending, see the value; renaming and deleting take the secrets along.
+    expect((await ws.read(env.path)).data).toMatchObject({ variables: [{}, { value: 's3cret' }] });
+    const renamed = await ws.rename(env.path, 'Production');
+    expect((await ws.variables('', renamed.path))[1]?.variables?.[1]?.value).toBe('s3cret');
+    await expect(stat(secrets)).rejects.toThrow();
+    await ws.remove(renamed.path);
+    await expect(stat(join(root, '.pigeonlab', 'env-production.secrets.json'))).rejects.toThrow();
   });
 });

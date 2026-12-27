@@ -110,6 +110,7 @@ describe('variables (FR-ENV-2, FR-ENV-3)', () => {
       scope: 'environment',
       from: 'Staging',
       unresolved: [],
+      secret: false,
     });
     expect(describeVariable('$uuid', scope).kind).toBe('dynamic');
     expect(describeVariable('nope', scope).kind).toBe('missing');

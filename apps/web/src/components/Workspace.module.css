@@ -634,3 +634,24 @@
   font-size: var(--font-size-sm);
   line-height: 1.5;
 }
+
+/* Secret variable switch (FR-ENV-5) */
+.secretOn,
+.secretOff {
+  height: 26px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+.secretOn {
+  border-color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+}
