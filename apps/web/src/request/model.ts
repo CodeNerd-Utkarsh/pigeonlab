@@ -341,7 +341,7 @@ function changedSettings(draft: RequestDraft): RequestSettings | undefined {
 /** A draft for a request file, linked to it so Save writes back (FR-COL-4). */
 export function fromRequestFile(
   file: RequestFile,
-  source: NonNullable<RequestDraft['source']>,
+  source?: NonNullable<RequestDraft['source']>,
 ): RequestDraft {
   const body = file.body;
   const wireBody: WireBody | undefined =
@@ -373,7 +373,7 @@ export function fromRequestFile(
     value: v.value,
     enabled: v.enabled !== false,
   }));
-  draft.source = source;
+  if (source) draft.source = source;
   return draft;
 }
 

@@ -19,6 +19,10 @@
     "./variables": {
       "types": "./dist/variables.d.ts",
       "default": "./dist/variables.js"
+    },
+    "./curl": {
+      "types": "./dist/curl.d.ts",
+      "default": "./dist/curl.js"
     }
   },
   "files": [

@@ -31,6 +31,8 @@ import type { RequestFile, WireRequest } from './api/types.js';
 import { applyInherited, type Inherited } from '@pigeonlab/engine/workspace';
 import { resolveRequest, variableScope } from '@pigeonlab/engine/variables';
 import { EnvironmentSwitcher, EnvironmentsPanel } from './components/EnvironmentsPanel.js';
+import { ImportDialog } from './components/ImportDialog.js';
+import { CurlError, parseCurl, type CurlImport } from '@pigeonlab/engine/curl';
 import { CollectionsPanel } from './components/CollectionsPanel.js';
 import { ConflictBar, SaveDialog } from './components/SaveDialog.js';
 import { useWorkspace } from './workspace/useWorkspace.js';
@@ -193,6 +195,47 @@ export function App() {
     [outerLevels, requestVariables, requestName],
   );
 
+  // cURL import (FR-IMP-1): from the Import dialog into a new tab, or pasted into the URL field.
+  const [importing, setImporting] = useState(false);
+  const [notice, setNotice] = useState<{ draftId: string; title: string; lines: string[] }>();
+  const importInto = (result: CurlImport, draftId?: string) => {
+    const draft = fromRequestFile(result.request);
+    // A blank, untouched tab is reused rather than left behind.
+    if (!draftId && !active.source && !active.dirty && !active.url.trim()) draftId = active.id;
+    let id: string;
+    if (draftId) {
+      // Keep the tab's link to its file: the import replaces what it sends, and Save writes it back.
+      const current = tabs.drafts.find((d) => d.id === draftId);
+      replace(draftId, {
+        ...draft,
+        name: current?.source ? current.name : draft.name,
+        ...(current?.source ? { source: current.source } : {}),
+        dirty: true,
+      });
+      id = draftId;
+    } else {
+      draft.dirty = true;
+      openTab(draft);
+      id = draft.id;
+    }
+    setNotice(
+      result.warnings.length
+        ? { draftId: id, title: 'Imported from cURL, with some options left out:', lines: result.warnings }
+        : undefined,
+    );
+  };
+  const pasteCurl = (command: string) => {
+    try {
+      importInto(parseCurl(command), active.id);
+    } catch (err) {
+      setNotice({
+        draftId: active.id,
+        title: 'Could not import this cURL command:',
+        lines: [err instanceof CurlError ? err.message : 'It could not be read.'],
+      });
+    }
+  };
+
   /** Tabs follow a renamed or moved file or folder (FR-COL-2). */
   const followPath = useCallback(
     (from: string, to: string, renamed?: { name: string; revision: string }) =>
@@ -327,6 +370,7 @@ export function App() {
           onSelect={tabs.select}
           onClose={tabs.close}
           onNew={() => tabs.open()}
+          onImport={() => setImporting(true)}
         />
       }
       request={
@@ -359,6 +403,29 @@ export function App() {
               onClose={() => setSaveFor(undefined)}
             />
           ) : null}
+          {importing ? (
+            <ImportDialog onImport={(result) => importInto(result)} onClose={() => setImporting(false)} />
+          ) : null}
+          {notice && notice.draftId === active.id ? (
+            <div className={styles.notice} role="status">
+              <div>
+                <strong>{notice.title}</strong>
+                <ul>
+                  {notice.lines.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+              <button
+                type="button"
+                className={styles.iconButton}
+                aria-label="Dismiss"
+                onClick={() => setNotice(undefined)}
+              >
+                ×
+              </button>
+            </div>
+          ) : null}
           <VariablesContext value={variablesView}>
             <RequestEditor
               key={active.id}
@@ -368,6 +435,7 @@ export function App() {
               onSend={() => void send(active)}
               onCancel={() => cancel(active.id)}
               onSave={() => save(active)}
+              onPasteCurl={pasteCurl}
               inherited={inheritKey && inherited?.key === inheritKey ? inherited.value : undefined}
             />
           </VariablesContext>
