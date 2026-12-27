@@ -57,12 +57,72 @@ export function resolveText(text: string, scope: VariableScope, unresolved: Set<
   if (!text.includes('{{')) return text;
   return text.replace(VARIABLE_PATTERN, (whole, name: string) => {
     const found = scope.get(name);
+    if (!found) {
+      // A defined variable wins over a built-in of the same name.
+      const dynamic = dynamicValue(name);
+      if (dynamic !== undefined) return dynamic;
+    }
     if (!found || depth >= MAX_DEPTH) {
       unresolved.add(name);
       return whole;
     }
     return resolveText(found.value, scope, unresolved, depth + 1);
   });
+}
+
+/** Built-in variables, new on every use (FR-ENV-6). */
+export const DYNAMIC_VARIABLES: Readonly<Record<string, { description: string; make: () => string }>> = {
+  $uuid: { description: 'A random UUID v4', make: () => crypto.randomUUID() },
+  $timestamp: {
+    description: 'The current Unix time in seconds',
+    make: () => String(Math.floor(Date.now() / 1000)),
+  },
+  $isoDate: {
+    description: 'The current date and time, ISO 8601 in UTC',
+    make: () => new Date().toISOString(),
+  },
+  $randomInt: {
+    description: 'A random whole number from 0 to 1000',
+    make: () => String(Math.floor(Math.random() * 1001)),
+  },
+};
+
+/** A fresh value for a built-in variable such as `$uuid`, or undefined if `name` is not one. */
+export function dynamicValue(name: string): string | undefined {
+  return Object.hasOwn(DYNAMIC_VARIABLES, name) ? DYNAMIC_VARIABLES[name]!.make() : undefined;
+}
+
+/** What a hover shows for `{{name}}` (FR-ENV-4). */
+export type VariableInfo =
+  | {
+      kind: 'defined';
+      value: string;
+      resolved: string;
+      scope: VariableScopeName;
+      from: string;
+      unresolved: string[];
+    }
+  | { kind: 'dynamic'; description: string }
+  | { kind: 'missing' };
+
+export function describeVariable(name: string, scope: VariableScope): VariableInfo {
+  const found = scope.get(name);
+  if (found) {
+    const unresolved = new Set<string>();
+    // Preview without generating built-ins: they are new on each send.
+    const resolved = resolveText(found.value, scope, unresolved, 1);
+    return {
+      kind: 'defined',
+      value: found.value,
+      resolved,
+      scope: found.scope,
+      from: found.from,
+      unresolved: [...unresolved],
+    };
+  }
+  if (Object.hasOwn(DYNAMIC_VARIABLES, name))
+    return { kind: 'dynamic', description: DYNAMIC_VARIABLES[name]!.description };
+  return { kind: 'missing' };
 }
 
 interface BodyField {

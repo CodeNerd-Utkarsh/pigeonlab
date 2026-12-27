@@ -1,3 +1,4 @@
+import { VariableInput } from './VariableInput.js';
 import type { Inherited } from '@pigeonlab/engine/workspace';
 import { useMemo, useState } from 'react';
 import { METHODS, type RequestDraft, type Row } from '../request/model.js';
@@ -140,7 +141,7 @@ export function RequestEditor({
             <option value="__custom">Custom…</option>
           </select>
         )}
-        <input
+        <VariableInput
           className={styles.url}
           value={draft.url}
           placeholder="https://api.example.com/v1/items"
