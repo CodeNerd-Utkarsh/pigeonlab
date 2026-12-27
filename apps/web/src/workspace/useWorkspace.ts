@@ -75,6 +75,19 @@ export function useWorkspace(connected: boolean, storage: Storage | undefined) {
     [reload, loadList, storage],
   );
 
+  /** Create and open the sample workspace, with its Local environment selected. */
+  const openSample = useCallback(
+    async (path: string) => {
+      const { workspace } = await workspaces.sample(path);
+      storage?.setItem(STORAGE_KEY, workspace.path);
+      storage?.setItem(envKey(workspace.path), 'environments/local.env.json');
+      await reload(workspace.id);
+      void loadList();
+      return workspace;
+    },
+    [reload, loadList, storage],
+  );
+
   const close = useCallback(async () => {
     const id = state.info?.id;
     storage?.removeItem(STORAGE_KEY);
@@ -157,6 +170,7 @@ export function useWorkspace(connected: boolean, storage: Storage | undefined) {
   return {
     ...state,
     open,
+    openSample,
     close,
     reload,
     mutate,

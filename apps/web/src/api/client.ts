@@ -149,6 +149,8 @@ export const workspaces = {
       'GET',
       '/api/workspaces',
     ),
+  /** Create the sample workspace (spec §10) at `path` and open it. */
+  sample: (path: string) => api<{ workspace: WorkspaceInfo }>('POST', '/api/workspaces/sample', { path }),
   open: (path: string, create = false) =>
     api<{ workspace: WorkspaceInfo }>('POST', '/api/workspaces/open', { path, create }),
   close: (id: string) => api<unknown>('POST', `${ws(id)}/close`, {}),
