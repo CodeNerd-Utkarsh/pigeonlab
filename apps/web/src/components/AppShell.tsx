@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from 'react';
 import { SIDEBAR, SPLIT, clampShare, clampSidebar, type Layout } from '../layout/layout.js';
 import type { ThemePreference } from '../theme/theme.js';
 import { Logo } from './Logo.js';
-import { Sidebar } from './Sidebar.js';
+import { Sidebar, type SidebarSection } from './Sidebar.js';
 import { Splitter } from './Splitter.js';
 import styles from './AppShell.module.css';
 
@@ -25,6 +25,8 @@ interface AppShellProps {
   headerExtra?: ReactNode;
   /** Sidebar sections with real content, such as history. */
   sidebarPanels?: Parameters<typeof Sidebar>[0]['panels'];
+  sidebarSection?: SidebarSection;
+  onSidebarSection?: (section: SidebarSection) => void;
 }
 
 const THEME_LABEL: Record<ThemePreference, string> = { system: 'System', light: 'Light', dark: 'Dark' };
@@ -65,7 +67,11 @@ export function AppShell(props: AppShellProps) {
       </header>
 
       <div className={styles.body} ref={bodyRef}>
-        <Sidebar panels={props.sidebarPanels ?? {}} />
+        <Sidebar
+          panels={props.sidebarPanels ?? {}}
+          {...(props.sidebarSection ? { active: props.sidebarSection } : {})}
+          {...(props.onSidebarSection ? { onActiveChange: props.onSidebarSection } : {})}
+        />
         <Splitter
           orientation="vertical"
           label="Resize sidebar"
