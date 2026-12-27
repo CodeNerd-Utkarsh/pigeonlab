@@ -77,5 +77,11 @@ Individual steps: `npm run lint`, `npm run format:check` (`npm run format` to fi
 They cover first run with the sample workspace, cURL import and history, saving into a collection, and the command
 palette. Run them before a PR that touches the UI. They are not part of CI, which stays small on purpose.
 
+### README media
+
+`npm run media` regenerates the screenshots and the demo GIF in `docs/media/` with the same Playwright setup
+(`e2e/media.spec.ts`; the GIF is encoded in JavaScript, so no ffmpeg is needed). Run it after visible UI changes and
+commit the results.
+
 Dependencies come from the public npm registry (pinned in `.npmrc`). Before committing, check that
 `package-lock.json` contains no other registry URLs.
