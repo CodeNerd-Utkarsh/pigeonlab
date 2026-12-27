@@ -7,7 +7,7 @@
 import { sendRequest as send, type EngineResponse, type SendOptions } from './send.js';
 import type { RequestSpec } from './request.js';
 
-export const ENGINE_VERSION = '0.0.0';
+export const ENGINE_VERSION = '1.0.0';
 
 /** Default `User-Agent` sent with every request unless the user overrides it (FR-UI-5). */
 export function defaultUserAgent(version: string = ENGINE_VERSION): string {
