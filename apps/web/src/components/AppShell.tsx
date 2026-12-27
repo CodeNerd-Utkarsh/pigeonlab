@@ -1,4 +1,4 @@
-import { Moon, Sun, SunMoon } from 'lucide-react';
+import { CircleHelp, Moon, Sun, SunMoon } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
 import { SIDEBAR, SPLIT, clampShare, clampSidebar, type Layout } from '../layout/layout.js';
 import type { ThemePreference } from '../theme/theme.js';
@@ -58,6 +58,16 @@ export function AppShell(props: AppShellProps) {
         </div>
         <div className={styles.topbarActions}>
           {props.headerExtra}
+          <a
+            className={styles.button}
+            href="https://github.com/CodeNerd-Utkarsh/pigeonlab/blob/main/docs/user-guide.md"
+            target="_blank"
+            rel="noreferrer"
+            title="Open the user guide"
+          >
+            <CircleHelp size={15} aria-hidden="true" />
+            Help
+          </a>
           <button
             type="button"
             className={styles.button}

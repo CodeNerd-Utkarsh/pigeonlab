@@ -52,6 +52,13 @@
   background: var(--color-surface-hover);
 }
 
+a.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
 .body {
   display: grid;
   grid-template-columns: var(--sidebar-width) auto minmax(0, 1fr);
