@@ -20,6 +20,9 @@ import { CodeEditor, type CodeLanguage } from './CodeEditor.js';
 import styles from './Viewer.module.css';
 
 type Tab = 'body' | 'headers' | 'cookies' | 'timings' | 'redirects';
+/** Above this many characters, lines are not wrapped: wrapping one huge line would draw all of it. */
+const WRAP_LIMIT = 512 * 1024;
+
 type View = 'pretty' | 'raw' | 'preview' | 'hex';
 
 export const formatMs = (ms: number) =>
@@ -167,9 +170,11 @@ function BodyTab({ res }: { res: WireResponse }) {
           <CodeEditor
             key={view}
             label="Response body"
-            language={LANGUAGE[kind]}
+            // Highlighting a body too large to pretty-print costs seconds of parsing for little gain.
+            language={bytes.length <= PRETTY_LIMIT ? LANGUAGE[kind] : 'text'}
             value={view === 'pretty' ? pretty : text}
             readOnly
+            wrap={(view === 'pretty' ? pretty : text).length <= WRAP_LIMIT}
             onPath={setPath}
           />
         </div>
