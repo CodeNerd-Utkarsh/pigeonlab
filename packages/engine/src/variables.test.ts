@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveRequest, resolveText, variableScope, variablesIn } from './variables.js';
+import { describeVariable, resolveRequest, resolveText, variableScope, variablesIn } from './variables.js';
 
 const scope = variableScope([
   {
@@ -88,5 +88,30 @@ describe('variables (FR-ENV-2, FR-ENV-3)', () => {
       { kind: 'text', name: 'n', value: 'staging.example' },
       { kind: 'file', name: 'r', value: '{{host}}' },
     ]);
+  });
+
+  it('generates built-in variables and describes variables for hovers (FR-ENV-4, FR-ENV-6)', () => {
+    const missing = new Set<string>();
+    const text = resolveText(
+      '{{$uuid}} {{$timestamp}} {{$isoDate}} {{$randomInt}} {{$nope}}',
+      scope,
+      missing,
+    );
+    const [uuid, ts, iso, int] = text.split(' ');
+    expect(uuid).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(Math.abs(Number(ts) - Date.now() / 1000)).toBeLessThan(5);
+    expect(Number.isNaN(Date.parse(iso!))).toBe(false);
+    expect(Number(int)).toBeGreaterThanOrEqual(0);
+    expect([...missing]).toEqual(['$nope']);
+    expect(describeVariable('base', scope)).toEqual({
+      kind: 'defined',
+      value: 'https://{{host}}/v1',
+      resolved: 'https://staging.example/v1',
+      scope: 'environment',
+      from: 'Staging',
+      unresolved: [],
+    });
+    expect(describeVariable('$uuid', scope).kind).toBe('dynamic');
+    expect(describeVariable('nope', scope).kind).toBe('missing');
   });
 });

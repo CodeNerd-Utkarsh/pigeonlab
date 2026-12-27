@@ -1,3 +1,4 @@
+import { useVariables } from '../variables/context.js';
 import { useRef } from 'react';
 import type { RawLanguage } from '../api/types.js';
 import {
@@ -70,6 +71,7 @@ function FilePicker({
 
 /** Body types: none, raw with highlighting, URL-encoded, multipart with files, binary (FR-REQ-4). */
 export function BodyEditor({ body, onChange }: { body: Body; onChange: (body: Body) => void }) {
+  const variables = useVariables();
   const set = (patch: Partial<Body>) => onChange({ ...body, ...patch });
   const autoType =
     body.mode === 'raw'
@@ -146,6 +148,7 @@ export function BodyEditor({ body, onChange }: { body: Body; onChange: (body: Bo
             language={body.raw.language}
             value={body.raw.text}
             placeholder={body.raw.language === 'json' ? '{ "key": "value" }' : ''}
+            variables={variables}
             onChange={(text) => set({ raw: { ...body.raw, text } })}
           />
         </div>

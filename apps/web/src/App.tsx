@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { VariableLevel } from '@pigeonlab/engine/variables';
+import { VariablesContext, type VariablesView } from './variables/context.js';
 import { AppShell, type ConnectionState } from './components/AppShell.js';
 import { loadLayout, saveLayout, type Layout } from './layout/layout.js';
 import {
@@ -157,6 +159,39 @@ export function App() {
     // Refetch when the tree reloads too: a collection's settings may have changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inheritKey, tree]);
+
+  // The variables in effect for the active tab, for highlights and hovers (FR-ENV-3, FR-ENV-4).
+  const [levels, setLevels] = useState<{ key: string; value: VariableLevel[] }>();
+  const levelsKey = workspaceId
+    ? `${workspaceId}:${activeSource?.path ?? ''}:${activeEnvironment ?? ''}`
+    : '';
+  useEffect(() => {
+    if (!workspaceId) return;
+    let cancelled = false;
+    workspaces.variables(workspaceId, activeSource?.path ?? '', activeEnvironment).then(
+      ({ levels: value }) => {
+        if (!cancelled) setLevels({ key: levelsKey, value });
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+    // Refetch when the workspace reloads too: variables may have been edited.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [levelsKey, tree, workspace.environments]);
+  const outerLevels = levels && levels.key === levelsKey ? levels.value : undefined;
+  const requestVariables = active.variables;
+  const requestName = active.name;
+  const variablesView = useMemo<VariablesView>(
+    () => ({
+      scope: variableScope([
+        ...(outerLevels ?? []),
+        { scope: 'request', name: requestName, variables: pairsFromRows(requestVariables) },
+      ]),
+    }),
+    [outerLevels, requestVariables, requestName],
+  );
 
   /** Tabs follow a renamed or moved file or folder (FR-COL-2). */
   const followPath = useCallback(
@@ -324,16 +359,18 @@ export function App() {
               onClose={() => setSaveFor(undefined)}
             />
           ) : null}
-          <RequestEditor
-            key={active.id}
-            draft={active}
-            onChange={tabs.update}
-            sending={sending}
-            onSend={() => void send(active)}
-            onCancel={() => cancel(active.id)}
-            onSave={() => save(active)}
-            inherited={inheritKey && inherited?.key === inheritKey ? inherited.value : undefined}
-          />
+          <VariablesContext value={variablesView}>
+            <RequestEditor
+              key={active.id}
+              draft={active}
+              onChange={tabs.update}
+              sending={sending}
+              onSend={() => void send(active)}
+              onCancel={() => cancel(active.id)}
+              onSave={() => save(active)}
+              inherited={inheritKey && inherited?.key === inheritKey ? inherited.value : undefined}
+            />
+          </VariablesContext>
         </>
       }
       response={

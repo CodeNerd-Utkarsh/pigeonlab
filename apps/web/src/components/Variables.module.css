@@ -1,0 +1,97 @@
+/* {{variable}} highlights and hover cards (FR-ENV-3, FR-ENV-4). */
+.wrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.wrap > input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+.mirror {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: transparent !important;
+  white-space: pre;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+}
+
+.mirror mark {
+  border-radius: 3px;
+  color: transparent;
+}
+
+/* The input sits above the mirror; its own background would hide the highlights. */
+.over {
+  position: relative;
+  background: transparent !important;
+}
+
+.wrap:has(.over) {
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.known {
+  background: color-mix(in srgb, var(--color-success) 22%, transparent);
+}
+
+.missing {
+  background: color-mix(in srgb, var(--color-danger) 22%, transparent);
+  box-shadow: inset 0 -2px 0 var(--color-danger);
+}
+
+.popover {
+  position: fixed;
+  z-index: 1000;
+  max-width: 360px;
+  pointer-events: none;
+}
+
+.card {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+}
+
+.cardName {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+}
+
+.cardValue {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.cardRaw {
+  color: var(--color-text-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.cardFrom {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.cardMissing {
+  color: var(--color-danger);
+}

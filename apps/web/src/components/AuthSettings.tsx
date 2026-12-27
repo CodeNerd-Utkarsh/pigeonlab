@@ -1,3 +1,4 @@
+import { VariableInput } from './VariableInput.js';
 import type { Inherited } from '@pigeonlab/engine/workspace';
 import type { AuthMode, RequestDraft } from '../request/model.js';
 import styles from './Editor.module.css';
@@ -81,7 +82,7 @@ export function AuthEditor({
       {auth.mode === 'basic' ? (
         <>
           <Field label="Username">
-            <input
+            <VariableInput
               className={styles.input}
               value={auth.basic.username}
               autoComplete="off"
@@ -114,7 +115,7 @@ export function AuthEditor({
       {auth.mode === 'apikey' ? (
         <>
           <Field label="Key name">
-            <input
+            <VariableInput
               className={styles.input}
               value={auth.apikey.name}
               spellCheck={false}
