@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  chmod,
   cp,
   lstat,
   mkdir,
@@ -22,6 +23,7 @@ import {
   FormatError,
   inheritFrom,
   REQUEST_SUFFIX,
+  SECRETS_DIR,
   WORKSPACE_FILE,
   parseFormatFile,
   serializeFormatFile,
@@ -36,6 +38,7 @@ import {
   type FormatFile,
   type RequestFile,
   type WorkspaceFile,
+  type Variable,
 } from '@pigeonlab/engine';
 import { WorkspaceError, pathSegments, resolveInside } from './paths.js';
 
@@ -69,6 +72,20 @@ const toPosix = (p: string) => p.split(sep).join('/');
 const SUFFIX = { request: REQUEST_SUFFIX, environment: ENVIRONMENT_SUFFIX } as const;
 const isNamedFile = (kind: FormatFile['type'] | undefined): kind is 'request' | 'environment' =>
   kind === 'request' || kind === 'environment';
+
+/**
+ * The secrets file for a file that may hold secret variables: the globals in pigeonlab.json or an
+ * environment (FR-ENV-5). Undefined for other files.
+ */
+export function secretsPathFor(path: string): string | undefined {
+  const segments = pathSegments(path);
+  const kind = kindOf(segments);
+  if (kind === 'workspace') return `${SECRETS_DIR}/globals.secrets.json`;
+  if (kind === 'environment') {
+    return `${SECRETS_DIR}/env-${segments.at(-1)!.slice(0, -ENVIRONMENT_SUFFIX.length)}.secrets.json`;
+  }
+  return undefined;
+}
 
 export function kindOf(segments: string[]): FormatFile['type'] | undefined {
   const name = segments.at(-1);
@@ -194,14 +211,70 @@ export class Workspace {
     } catch {
       throw new WorkspaceError('NOT_FOUND', `${path} was not found.`);
     }
+    let data: FormatFile;
     try {
-      return { path, revision: revisionOf(text), data: parseFormatFile(JSON.parse(text), kind) };
+      data = parseFormatFile(JSON.parse(text), kind);
     } catch (err) {
       throw new WorkspaceError(
         'BAD_FORMAT',
         `${path}: ${err instanceof Error ? err.message : 'invalid JSON'}`,
       );
     }
+    return { path, revision: revisionOf(text), data: await this.withSecrets(path, data) };
+  }
+
+  /** Fills in secret values from `.pigeonlab/` (FR-ENV-5). A missing value reads as empty. */
+  private async withSecrets(path: string, data: FormatFile): Promise<FormatFile> {
+    const secretsPath = secretsPathFor(path);
+    const variables = 'variables' in data ? (data.variables as Variable[] | undefined) : undefined;
+    if (!secretsPath || !variables?.some((v) => v.secret)) return data;
+    let values: Record<string, unknown> = {};
+    try {
+      const parsed: unknown = JSON.parse(await readFile(await resolveInside(this.root, secretsPath), 'utf8'));
+      if (parsed && typeof parsed === 'object' && 'values' in parsed)
+        values = (parsed as { values: Record<string, unknown> }).values;
+    } catch {
+      // No secrets file yet, or unreadable: the values are simply not set on this machine.
+    }
+    return {
+      ...data,
+      variables: variables.map((v) =>
+        v.secret ? { ...v, value: typeof values[v.name] === 'string' ? (values[v.name] as string) : '' } : v,
+      ),
+    } as FormatFile;
+  }
+
+  /**
+   * Moves secret values out of a file into its secrets file (mode 600, in a folder git ignores), and
+   * returns the file to write with those values emptied (FR-ENV-5).
+   */
+  private async splitSecrets(path: string, file: FormatFile): Promise<FormatFile> {
+    const secretsPath = secretsPathFor(path);
+    if (!secretsPath) return file;
+    const variables = 'variables' in file ? (file.variables as Variable[] | undefined) : undefined;
+    const secrets = (variables ?? []).filter((v) => v.secret);
+    const full = await resolveInside(this.root, secretsPath);
+    if (secrets.length === 0) {
+      await unlink(full).catch(() => undefined);
+      return file;
+    }
+    const dir = await resolveInside(this.root, SECRETS_DIR);
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+    if (!(await exists(join(dir, '.gitignore')))) {
+      await writeAtomic(join(dir, '.gitignore'), '# Local secrets and state: never commit.\n*\n');
+    }
+    const values = Object.fromEntries(secrets.map((v) => [v.name, v.value]));
+    await writeAtomic(full, `${JSON.stringify({ values }, null, 2)}\n`, 0o600);
+    await chmod(full, 0o600);
+    return {
+      ...file,
+      variables: variables!.map((v) => (v.secret ? { ...v, value: '' } : v)),
+    } as FormatFile;
+  }
+
+  private async removeSecrets(path: string): Promise<void> {
+    const secretsPath = secretsPathFor(path);
+    if (secretsPath) await unlink(await resolveInside(this.root, secretsPath)).catch(() => undefined);
   }
 
   private async revisionAt(full: string): Promise<{ revision: string; text: string } | undefined> {
@@ -249,7 +322,7 @@ export class Workspace {
         );
       }
     }
-    const text = serializeFormatFile(file);
+    const text = serializeFormatFile(await this.splitSecrets(path, file));
     await writeAtomic(full, text);
     if (kind === 'workspace') this.name = file.name;
     return { revision: revisionOf(text) };
@@ -418,6 +491,7 @@ export class Workspace {
       }
       // The name lives in the file, so its revision changes: open tabs need the new one.
       const { revision } = await this.write(to, { ...read.data, name: clean });
+      if (to !== path) await this.removeSecrets(path);
       return { path: to, revision };
     }
 
@@ -572,6 +646,7 @@ export class Workspace {
       await unlink(await resolveInside(this.root, path)).catch((err: NodeJS.ErrnoException) => {
         if (err.code !== 'ENOENT') throw err;
       });
+      await this.removeSecrets(path);
       return;
     }
     if (segments[0] !== COLLECTIONS_DIR || segments.length < 2) {

@@ -9,13 +9,15 @@ export interface VariableLevel {
   scope: VariableScopeName;
   /** Where it comes from, for display: "Staging", "Payments API", "Globals". */
   name: string;
-  variables?: KeyValue[];
+  variables?: (KeyValue & { secret?: boolean })[];
 }
 
 export interface ResolvedVariable {
   value: string;
   scope: VariableScopeName;
   from: string;
+  /** A secret: shown masked (FR-ENV-5). */
+  secret?: boolean;
 }
 
 export type VariableScope = ReadonlyMap<string, ResolvedVariable>;
@@ -36,7 +38,12 @@ export function variableScope(levels: VariableLevel[]): VariableScope {
     for (const variable of level.variables ?? []) {
       const name = variable.name.trim();
       if (!name || variable.enabled === false) continue;
-      scope.set(name, { value: variable.value, scope: level.scope, from: level.name });
+      scope.set(name, {
+        value: variable.value,
+        scope: level.scope,
+        from: level.name,
+        ...(variable.secret ? { secret: true } : {}),
+      });
     }
   }
   return scope;
@@ -101,6 +108,7 @@ export type VariableInfo =
       scope: VariableScopeName;
       from: string;
       unresolved: string[];
+      secret: boolean;
     }
   | { kind: 'dynamic'; description: string }
   | { kind: 'missing' };
@@ -118,6 +126,7 @@ export function describeVariable(name: string, scope: VariableScope): VariableIn
       scope: found.scope,
       from: found.from,
       unresolved: [...unresolved],
+      secret: found.secret === true,
     };
   }
   if (Object.hasOwn(DYNAMIC_VARIABLES, name))

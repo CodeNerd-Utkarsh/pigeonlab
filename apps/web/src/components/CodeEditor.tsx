@@ -127,7 +127,6 @@ function variableExtensions(lookup: () => VariablesView | undefined): Extension 
             createElement(VariableCard, {
               name,
               info: describe(name, variables),
-              masked: variables.masked?.has(name) ?? false,
             }),
           );
           return { dom, destroy: () => setTimeout(() => root.unmount()) };

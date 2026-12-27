@@ -4,8 +4,6 @@ import { createContext, useContext } from 'react';
 /** The variables in effect for the request being edited (FR-ENV-4). */
 export interface VariablesView {
   scope: VariableScope;
-  /** Names whose values are shown masked, such as secrets. */
-  masked?: ReadonlySet<string>;
 }
 
 export const VariablesContext = createContext<VariablesView>({ scope: new Map() });

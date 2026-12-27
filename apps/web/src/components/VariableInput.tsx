@@ -92,11 +92,7 @@ export function VariableInput({ value, className, onScroll, onMouseMove, onMouse
       {hover
         ? createPortal(
             <div className={styles.popover} style={{ left: hover.left, top: hover.top }} role="tooltip">
-              <VariableCard
-                name={hover.name}
-                info={describe(hover.name, view)}
-                masked={view.masked?.has(hover.name) ?? false}
-              />
+              <VariableCard name={hover.name} info={describe(hover.name, view)} />
             </div>,
             document.body,
           )

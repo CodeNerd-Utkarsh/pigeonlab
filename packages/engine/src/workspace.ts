@@ -22,12 +22,23 @@ export const REQUEST_SUFFIX = '.request.json';
 export const ENVIRONMENTS_DIR = 'environments';
 export const ENVIRONMENT_SUFFIX = '.env.json';
 
+/**
+ * A variable in an environment or the globals. A `secret` one is stored with an empty value: the
+ * real value lives in `.pigeonlab/*.secrets.json`, which git ignores (FR-ENV-5).
+ */
+export interface Variable extends KeyValue {
+  secret?: boolean;
+}
+
+/** Where secret values live, inside the workspace; ignored by git. */
+export const SECRETS_DIR = '.pigeonlab';
+
 export interface WorkspaceFile {
   pigeonlab: 1;
   type: 'workspace';
   name: string;
   /** Globals: the outermost variable scope (FR-ENV-2). */
-  variables?: KeyValue[];
+  variables?: Variable[];
 }
 
 /** `environments/<slug>.env.json`; one is active at a time (FR-ENV-1). */
@@ -35,7 +46,7 @@ export interface EnvironmentFile {
   pigeonlab: 1;
   type: 'environment';
   name: string;
-  variables?: KeyValue[];
+  variables?: Variable[];
 }
 
 /**
@@ -106,7 +117,13 @@ function checkKeyValues(v: unknown, field: string): void {
   if (v === undefined) return;
   if (
     !Array.isArray(v) ||
-    !v.every((kv) => isObject(kv) && typeof kv['name'] === 'string' && typeof kv['value'] === 'string')
+    !v.every(
+      (kv) =>
+        isObject(kv) &&
+        typeof kv['name'] === 'string' &&
+        typeof kv['value'] === 'string' &&
+        (kv['secret'] === undefined || typeof kv['secret'] === 'boolean'),
+    )
   ) {
     throw new FormatError(`"${field}" must be a list of { name, value }.`);
   }

@@ -16,6 +16,8 @@ export interface Row {
   name: string;
   value: string;
   enabled: boolean;
+  /** Environment and global variables only: stored outside the workspace files (FR-ENV-5). */
+  secret?: boolean;
 }
 
 export interface FileValue {
@@ -401,19 +403,27 @@ export function storedAuthFrom(state: RequestDraft['auth']): StoredAuth | undefi
 
 /** Editable rows for stored `{ name, value, enabled? }` pairs. */
 export function rowsFromPairs(
-  pairs: { name: string; value: string; enabled?: boolean }[] | undefined,
+  pairs: { name: string; value: string; enabled?: boolean; secret?: boolean }[] | undefined,
 ): Row[] {
   return (pairs ?? []).map((p) => ({
     id: newId(),
     name: p.name,
     value: p.value,
     enabled: p.enabled !== false,
+    ...(p.secret ? { secret: true } : {}),
   }));
 }
 
 /** Pairs to store for editable rows: nameless rows dropped, `enabled` written only when off. */
-export function pairsFromRows(rows: Row[]): { name: string; value: string; enabled?: boolean }[] {
+export function pairsFromRows(
+  rows: Row[],
+): { name: string; value: string; enabled?: boolean; secret?: boolean }[] {
   return rows
     .filter((r) => r.name.trim())
-    .map((r) => ({ name: r.name, value: r.value, ...(r.enabled ? {} : { enabled: false }) }));
+    .map((r) => ({
+      name: r.name,
+      value: r.value,
+      ...(r.enabled ? {} : { enabled: false }),
+      ...(r.secret ? { secret: true } : {}),
+    }));
 }
