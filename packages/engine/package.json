@@ -23,6 +23,10 @@
     "./curl": {
       "types": "./dist/curl.d.ts",
       "default": "./dist/curl.js"
+    },
+    "./codegen": {
+      "types": "./dist/codegen.d.ts",
+      "default": "./dist/codegen.js"
     }
   },
   "files": [

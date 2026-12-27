@@ -24,6 +24,7 @@ import {
   pairsFromRows,
   tabTitle,
   toRequestFile,
+  toWire,
   type RequestDraft,
 } from './request/model.js';
 import { ApiError, workspaces } from './api/client.js';
@@ -32,6 +33,8 @@ import { applyInherited, type Inherited } from '@pigeonlab/engine/workspace';
 import { resolveRequest, variableScope } from '@pigeonlab/engine/variables';
 import { EnvironmentSwitcher, EnvironmentsPanel } from './components/EnvironmentsPanel.js';
 import { ImportDialog } from './components/ImportDialog.js';
+import { CodeDialog } from './components/CodeDialog.js';
+import type { CodeRequest } from '@pigeonlab/engine/codegen';
 import { CurlError, parseCurl, type CurlImport } from '@pigeonlab/engine/curl';
 import { CollectionsPanel } from './components/CollectionsPanel.js';
 import { ConflictBar, SaveDialog } from './components/SaveDialog.js';
@@ -224,6 +227,30 @@ export function App() {
         : undefined,
     );
   };
+  // Code export (FR-IMP-2): what would be sent, inheritance applied, variables optionally resolved.
+  const [showCode, setShowCode] = useState(false);
+  const inheritedNow = inheritKey && inherited?.key === inheritKey ? inherited.value : undefined;
+  const codeRequest = (resolve: boolean) => {
+    let wire: CodeRequest = toWire(active);
+    const binary = active.body.mode === 'binary' ? active.body.binary : undefined;
+    if (binary && wire.body?.type === 'binary') {
+      wire = { ...wire, body: { ...wire.body, fileName: binary.fileName } };
+    }
+    if (inheritedNow) {
+      const { auth, ...rest } = wire;
+      const own =
+        active.auth.mode === 'inherit' ? { type: 'inherit' as const } : (auth ?? { type: 'none' as const });
+      wire = applyInherited({ ...rest, auth: own }, inheritedNow);
+    }
+    return resolve ? resolveRequest(wire, variablesView.scope).request : wire;
+  };
+  const secretsUsed = () => {
+    const text = JSON.stringify(toWire(active));
+    return [...variablesView.scope]
+      .filter(([name, v]) => v.secret && text.includes(`{{${name}}}`))
+      .map(([name]) => name);
+  };
+
   const pasteCurl = (command: string) => {
     try {
       importInto(parseCurl(command), active.id);
@@ -403,6 +430,9 @@ export function App() {
               onClose={() => setSaveFor(undefined)}
             />
           ) : null}
+          {showCode ? (
+            <CodeDialog request={codeRequest} secrets={secretsUsed()} onClose={() => setShowCode(false)} />
+          ) : null}
           {importing ? (
             <ImportDialog onImport={(result) => importInto(result)} onClose={() => setImporting(false)} />
           ) : null}
@@ -436,6 +466,7 @@ export function App() {
               onCancel={() => cancel(active.id)}
               onSave={() => save(active)}
               onPasteCurl={pasteCurl}
+              onCode={() => setShowCode(true)}
               inherited={inheritKey && inherited?.key === inheritKey ? inherited.value : undefined}
             />
           </VariablesContext>

@@ -41,6 +41,8 @@ interface RequestEditorProps {
   onSend: () => void;
   /** Save to the workspace (Ctrl/⌘ + S). */
   onSave?: () => void;
+  /** Shows the request as code (FR-IMP-2). */
+  onCode?: () => void;
   /** A cURL command was pasted into the URL field (FR-IMP-1). */
   onPasteCurl?: (command: string) => void;
   /** Headers and auth from the collection and folders around a saved request (FR-COL-3). */
@@ -57,6 +59,7 @@ export function RequestEditor({
   onCancel,
   onSave,
   onPasteCurl,
+  onCode,
   inherited,
 }: RequestEditorProps) {
   const [section, setSection] = useState<Section>('params');
@@ -179,6 +182,17 @@ export function RequestEditor({
             }
           >
             Save
+          </button>
+        ) : null}
+        {onCode ? (
+          <button
+            type="button"
+            className={styles.saveButton}
+            onClick={onCode}
+            title="Show as cURL, fetch or Python code"
+            aria-label="Code"
+          >
+            {'</>'}
           </button>
         ) : null}
       </form>
