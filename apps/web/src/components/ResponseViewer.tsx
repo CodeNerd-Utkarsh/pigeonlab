@@ -1,3 +1,4 @@
+import { Check, Copy } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { WireResponse } from '../api/types.js';
 import {
@@ -139,7 +140,7 @@ function BodyTab({ res }: { res: WireResponse }) {
             title="Copy this path"
           >
             <code>{path}</code>
-            {copied === 'path' ? ' ✓' : ''}
+            {copied === 'path' ? <Check size={13} aria-label="Copied" /> : null}
           </button>
         ) : null}
         {text ? (
@@ -148,7 +149,15 @@ function BodyTab({ res }: { res: WireResponse }) {
             className={styles.smallButton}
             onClick={() => copy('body', view === 'pretty' ? pretty : text)}
           >
-            {copied === 'body' ? 'Copied ✓' : 'Copy'}
+            {copied === 'body' ? (
+              <>
+                <Check size={14} aria-hidden="true" /> Copied
+              </>
+            ) : (
+              <>
+                <Copy size={14} aria-hidden="true" /> Copy
+              </>
+            )}
           </button>
         ) : null}
         <button type="button" className={styles.smallButton} onClick={save} disabled={bytes.length === 0}>
@@ -224,7 +233,7 @@ function HeadersTab({ headers }: { headers: WireResponse['headers'] }) {
                 onClick={() => copy(`${i}`, value)}
                 aria-label={`Copy ${name}`}
               >
-                {copied === `${i}` ? '✓' : 'Copy'}
+                {copied === `${i}` ? <Check size={13} aria-label="Copied" /> : 'Copy'}
               </button>
             </td>
           </tr>

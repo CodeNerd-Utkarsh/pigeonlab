@@ -30,6 +30,31 @@ a {
   color: var(--color-accent);
 }
 
+/* Buttons with a lucide icon: centre it, and space it from any label. */
+button:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+button > svg {
+  flex: none;
+}
+
+/* Quiet, consistent feedback on every button. */
+button {
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+button:not(:disabled):active {
+  transform: translateY(0.5px);
+}
+
 ::selection {
   background: var(--color-accent-subtle);
 }

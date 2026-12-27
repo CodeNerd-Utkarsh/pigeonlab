@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { newId, type Row } from '../request/model.js';
 import styles from './Editor.module.css';
@@ -100,7 +101,7 @@ export function KeyValueTable<R extends Row>(props: KeyValueTableProps<R>) {
                   aria-label={`Remove ${row.name || 'row'}`}
                   title="Remove"
                 >
-                  ×
+                  <X size={14} aria-hidden="true" />
                 </button>
               )}
             </span>

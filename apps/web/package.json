@@ -21,6 +21,7 @@
     "@codemirror/view": "^6.44.5",
     "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.5",
+    "lucide-react": "^1.96.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

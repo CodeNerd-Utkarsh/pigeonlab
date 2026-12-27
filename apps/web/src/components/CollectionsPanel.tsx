@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight, Ellipsis, Plus, X } from 'lucide-react';
 import { BUNDLE_SUFFIX } from '@pigeonlab/engine/workspace';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, workspaces, type TreeNode } from '../api/client.js';
@@ -137,7 +138,7 @@ function OpenWorkspace({ workspace }: { workspace: WorkspaceApi }) {
                   title="Remove from recent"
                   onClick={() => void workspace.forget(r.path).then(workspace.refreshRecent)}
                 >
-                  ×
+                  <X size={14} aria-hidden="true" />
                 </button>
               </li>
             ))}
@@ -427,7 +428,7 @@ export function CollectionsPanel({
                     </span>
                   ) : (
                     <span className={styles.chevron} aria-hidden="true">
-                      {open ? '▾' : '▸'}
+                      {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                     </span>
                   )}
                   <span
@@ -455,7 +456,7 @@ export function CollectionsPanel({
                 title="Actions"
                 onClick={() => setMenuFor(menuFor === node.path ? undefined : node.path)}
               >
-                ⋯
+                <Ellipsis size={16} aria-hidden="true" />
               </button>
               {menuFor === node.path ? (
                 <NodeMenu items={menuItems(node)} onClose={() => setMenuFor(undefined)} />
@@ -481,7 +482,7 @@ export function CollectionsPanel({
           title="New collection"
           onClick={() => setNaming(true)}
         >
-          +
+          <Plus size={16} aria-hidden="true" />
         </button>
         <button
           type="button"

@@ -1,3 +1,4 @@
+import { Plus, X } from 'lucide-react';
 import { tabTitle, type RequestDraft } from '../request/model.js';
 import styles from './Editor.module.css';
 
@@ -50,7 +51,7 @@ export function RequestTabs({ drafts, activeId, onSelect, onClose, onNew, onImpo
                 title="Close"
                 onClick={() => onClose(draft.id)}
               >
-                ×
+                <X size={14} aria-hidden="true" />
               </button>
             </div>
           );
@@ -63,7 +64,7 @@ export function RequestTabs({ drafts, activeId, onSelect, onClose, onNew, onImpo
         aria-label="New request"
         title="New request"
       >
-        +
+        <Plus size={16} aria-hidden="true" />
       </button>
       {onImport ? (
         <button

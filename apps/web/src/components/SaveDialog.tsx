@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { containers } from '../workspace/useWorkspace.js';
 import type { TreeNode } from '../api/client.js';
@@ -129,7 +130,7 @@ export function ConflictBar({
         </button>
       )}
       <button type="button" className={styles.iconButton} aria-label="Dismiss" onClick={onDismiss}>
-        ×
+        <X size={14} aria-hidden="true" />
       </button>
     </div>
   );

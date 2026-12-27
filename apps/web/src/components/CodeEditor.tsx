@@ -235,7 +235,8 @@ export function CodeEditor({
       languageSlot.current.of(LANGUAGES[language]()),
       EditorState.readOnly.of(readOnly),
       ...(wrap ? [EditorView.lineWrapping] : []),
-      EditorView.contentAttributes.of({ 'aria-label': label }),
+      // An explicit tabindex: the editor is the keyboard's way into its scrolling area (axe: scrollable-region-focusable).
+      EditorView.contentAttributes.of({ 'aria-label': label, tabindex: '0' }),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) onChangeRef.current?.(update.state.doc.toString());
         if (

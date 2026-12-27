@@ -1,3 +1,4 @@
+import { Moon, Sun, SunMoon } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
 import { SIDEBAR, SPLIT, clampShare, clampSidebar, type Layout } from '../layout/layout.js';
 import type { ThemePreference } from '../theme/theme.js';
@@ -37,7 +38,10 @@ const CONNECTION_LABEL: Record<ConnectionState, string> = {
 };
 
 /** Top bar, resizable sidebar, request and response panels, and status bar (FR-UI-1). */
+const THEME_ICON = { system: SunMoon, light: Sun, dark: Moon } as const;
+
 export function AppShell(props: AppShellProps) {
+  const ThemeIcon = THEME_ICON[props.themePreference];
   const { layout, onLayoutChange, themePreference, onCycleTheme, connection, engineVersion } = props;
   const bodyRef = useRef<HTMLDivElement>(null);
   const workRef = useRef<HTMLDivElement>(null);
@@ -61,7 +65,8 @@ export function AppShell(props: AppShellProps) {
             aria-label={`Theme: ${THEME_LABEL[themePreference]}. Change theme`}
             title="Change theme"
           >
-            Theme: {THEME_LABEL[themePreference]}
+            <ThemeIcon size={15} aria-hidden="true" />
+            {THEME_LABEL[themePreference]}
           </button>
         </div>
       </header>
