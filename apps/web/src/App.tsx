@@ -434,7 +434,18 @@ export function App() {
             <CodeDialog request={codeRequest} secrets={secretsUsed()} onClose={() => setShowCode(false)} />
           ) : null}
           {importing ? (
-            <ImportDialog onImport={(result) => importInto(result)} onClose={() => setImporting(false)} />
+            <ImportDialog
+              onImport={(result) => importInto(result)}
+              {...(workspace.info ? { workspaceName: workspace.info.name } : {})}
+              onBundle={async (bundle) => {
+                if (!workspaceId) throw new Error('Open a workspace first.');
+                const result = await workspace.mutate(() => workspaces.importBundle(workspaceId, bundle));
+                const name =
+                  (bundle as { collection?: { name?: string } }).collection?.name ?? 'The collection';
+                return `${name} was added to ${workspace.info?.name ?? 'the workspace'} with ${result.requests} request${result.requests === 1 ? '' : 's'}. Find it in the Collections panel.`;
+              }}
+              onClose={() => setImporting(false)}
+            />
           ) : null}
           {notice && notice.draftId === active.id ? (
             <div className={styles.notice} role="status">

@@ -39,6 +39,9 @@ import {
   type RequestFile,
   type WorkspaceFile,
   type Variable,
+  type BundleFile,
+  type BundleItem,
+  parseBundle,
 } from '@pigeonlab/engine';
 import { WorkspaceError, pathSegments, resolveInside } from './paths.js';
 
@@ -676,6 +679,66 @@ export class Workspace {
   }
 
   /** Collections, folders and requests, sorted folders first then by name. Links are not followed. */
+  /** A collection as one bundle file, folders and requests included (FR-IMP-3). */
+  async exportBundle(collectionPath: string): Promise<BundleFile> {
+    const segments = pathSegments(collectionPath);
+    if (segments[0] !== COLLECTIONS_DIR || segments.length !== 2) {
+      throw new WorkspaceError('BAD_PATH', 'Only a whole collection can be exported.');
+    }
+    const node = (await this.tree()).find((n) => n.path === segments.join('/'));
+    if (!node) throw new WorkspaceError('NOT_FOUND', 'That collection does not exist.');
+    const itemsOf = async (children: TreeNode[] | undefined): Promise<BundleItem[]> => {
+      const items: BundleItem[] = [];
+      for (const child of children ?? []) {
+        if (child.error) continue; // unreadable files are left out, not guessed at
+        if (child.type === 'request') {
+          items.push((await this.read(child.path)).data as RequestFile);
+        } else {
+          const meta = await this.readMeta(pathSegments(child.path));
+          items.push({ ...(meta.data as FolderFile), items: await itemsOf(child.children) });
+        }
+      }
+      return items;
+    };
+    const meta = await this.readMeta(segments);
+    return {
+      pigeonlab: 1,
+      type: 'bundle',
+      exportedAt: new Date().toISOString(),
+      collection: { ...(meta.data as CollectionFile), items: await itemsOf(node.children) },
+    };
+  }
+
+  /** Adds a bundle as a new collection; its name gets a number if taken (FR-IMP-3). */
+  async importBundle(value: unknown): Promise<{ path: string; requests: number }> {
+    let bundle: BundleFile;
+    try {
+      bundle = parseBundle(value);
+    } catch (err) {
+      throw new WorkspaceError('BAD_FORMAT', err instanceof FormatError ? err.message : 'Invalid bundle.');
+    }
+    let requests = 0;
+    const { items: _items, ...collection } = bundle.collection;
+    const created = await this.create('collection', '', collection.name);
+    const dir = dirname(created.path).split(sep).join('/');
+    await this.write(created.path, { ...collection, name: collection.name.trim() });
+    const add = async (items: BundleItem[], parent: string): Promise<void> => {
+      for (const item of items) {
+        if (item.type === 'folder') {
+          const { items: children, ...folder } = item;
+          const made = await this.create('folder', parent, folder.name);
+          await this.write(made.path, { ...folder, name: folder.name.trim() });
+          await add(children, made.path.slice(0, -(FOLDER_FILE.length + 1)));
+        } else {
+          await this.create('request', parent, item.name, item);
+          requests++;
+        }
+      }
+    };
+    await add(bundle.collection.items, dir);
+    return { path: dir, requests };
+  }
+
   async tree(): Promise<TreeNode[]> {
     const budget = { nodes: 0 };
     const top = join(this.root, COLLECTIONS_DIR);

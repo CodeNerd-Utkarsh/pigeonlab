@@ -245,3 +245,46 @@ describe('secret variables (FR-ENV-5)', () => {
     await expect(stat(join(root, '.pigeonlab', 'env-production.secrets.json'))).rejects.toThrow();
   });
 });
+
+describe('collection bundles (FR-IMP-3)', () => {
+  it('exports a collection to one file and imports it back as a new collection', async () => {
+    const ws = await Workspace.open(join(temp(), 'ws'), { create: true });
+    await ws.create('collection', '', 'Shop');
+    await ws.write('collections/shop/collection.json', {
+      pigeonlab: 1,
+      type: 'collection',
+      name: 'Shop',
+      auth: { type: 'bearer', token: '{{token}}' },
+    });
+    await ws.create('request', 'collections/shop', 'List', { method: 'GET', url: '{{base}}/items' });
+    const folder = await ws.create('folder', 'collections/shop', 'Admin');
+    await ws.create('request', 'collections/shop/admin', 'Delete', { method: 'DELETE', url: '/items/1' });
+    expect(folder.path).toBe('collections/shop/admin/folder.json');
+
+    const bundle = await ws.exportBundle('collections/shop');
+    expect(bundle.collection).toMatchObject({
+      name: 'Shop',
+      auth: { type: 'bearer', token: '{{token}}' },
+      items: [
+        { type: 'folder', name: 'Admin', items: [{ type: 'request', name: 'Delete', method: 'DELETE' }] },
+        { type: 'request', name: 'List', url: '{{base}}/items' },
+      ],
+    });
+
+    const imported = await ws.importBundle(JSON.parse(JSON.stringify(bundle)));
+    expect(imported).toEqual({ path: 'collections/shop-2', requests: 2 });
+    expect((await ws.exportBundle('collections/shop-2')).collection).toEqual(bundle.collection);
+    expect(readFileSync(join(ws.info().path, 'collections/shop-2/admin/folder.json'), 'utf8')).not.toContain(
+      'items',
+    );
+    expect(
+      await code(
+        ws.importBundle({
+          pigeonlab: 1,
+          type: 'bundle',
+          collection: { pigeonlab: 1, type: 'collection', name: 'X', items: [{ type: 'request' }] },
+        }),
+      ),
+    ).toBe('BAD_FORMAT');
+  });
+});

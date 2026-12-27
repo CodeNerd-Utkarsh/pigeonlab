@@ -205,6 +205,31 @@ export function registerWorkspaces(app: FastifyInstance, options: { dataDir: str
     entryAction((w, b) => w.move(String(b['path'] ?? ''), String(b['parent'] ?? ''))),
   );
 
+  // Collection bundles (FR-IMP-3). Bundles can be large: allow up to 50 MB.
+  app.get<{ Params: { id: string }; Querystring: { path?: string } }>(
+    '/api/workspaces/:id/bundle',
+    async (request, reply) => {
+      try {
+        return await get(request.params.id).exportBundle(request.query.path ?? '');
+      } catch (err) {
+        return sendError(reply, err);
+      }
+    },
+  );
+  app.post<{ Params: { id: string }; Body: { bundle?: unknown } }>(
+    '/api/workspaces/:id/bundle',
+    { bodyLimit: 50 * 1024 * 1024 },
+    async (request, reply) => {
+      try {
+        const workspace = get(request.params.id);
+        const result = await workspace.importBundle(request.body?.bundle);
+        return { ...result, fingerprint: await workspace.fingerprint() };
+      } catch (err) {
+        return sendError(reply, err);
+      }
+    },
+  );
+
   app.get<{ Params: { id: string }; Querystring: { path?: string; environment?: string } }>(
     '/api/workspaces/:id/variables',
     async (request, reply) => {

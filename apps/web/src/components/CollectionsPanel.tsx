@@ -1,3 +1,4 @@
+import { BUNDLE_SUFFIX } from '@pigeonlab/engine/workspace';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError, workspaces, type TreeNode } from '../api/client.js';
 import type { WorkspaceApi } from '../workspace/useWorkspace.js';
@@ -209,6 +210,21 @@ export function CollectionsPanel({
     }
   };
 
+  /** Downloads a collection as one bundle file (FR-IMP-3). */
+  const exportCollection = async (node: TreeNode) => {
+    try {
+      const bundle = await workspaces.exportBundle(id, node.path);
+      const blob = new Blob([`${JSON.stringify(bundle, null, 2)}\n`], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `${node.path.split('/').pop() ?? 'collection'}${BUNDLE_SUFFIX}`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch (err) {
+      setError(message(err));
+    }
+  };
+
   const createCollection = async (event: FormEvent) => {
     event.preventDefault();
     if (!name.trim()) return;
@@ -262,6 +278,7 @@ export function CollectionsPanel({
       items.push({ label: 'Move to…', run: () => setDialog({ kind: 'move', node }) });
     if (node.type !== 'request')
       items.push({ label: 'Auth and headers…', run: () => setDialog({ kind: 'settings', node }) });
+    if (node.type === 'collection') items.push({ label: 'Export…', run: () => void exportCollection(node) });
     items.push({ label: 'Delete…', danger: true, run: () => setDialog({ kind: 'delete', node }) });
     return items;
   };
