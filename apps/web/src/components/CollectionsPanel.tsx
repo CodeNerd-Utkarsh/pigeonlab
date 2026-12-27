@@ -38,6 +38,18 @@ function OpenWorkspace({ workspace }: { workspace: WorkspaceApi }) {
     }
   };
 
+  const sample = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await workspace.openSample(value.trim());
+    } catch (err) {
+      setError({ text: message(err), canCreate: false });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     void run(value.trim(), false);
@@ -83,6 +95,25 @@ function OpenWorkspace({ workspace }: { workspace: WorkspaceApi }) {
             </button>
           ) : null}
         </div>
+      ) : null}
+      {workspace.recent.length === 0 ? (
+        <section className={styles.sample} aria-labelledby="sample-title">
+          <h2 id="sample-title" className={styles.sampleTitle}>
+            New here?
+          </h2>
+          <p className={styles.sampleText}>
+            Start with a sample workspace: a few requests, an environment and variables, all calling a
+            built-in echo endpoint, so they work offline.
+          </p>
+          <button
+            type="button"
+            className={styles.primary}
+            disabled={busy || !value.trim()}
+            onClick={() => void sample()}
+          >
+            Create the sample workspace
+          </button>
+        </section>
       ) : null}
       {workspace.recent.length > 0 ? (
         <section aria-label="Recent workspaces" className={styles.recent}>

@@ -7,6 +7,7 @@ import { originsFromEnv, registerSecurity } from './security.js';
 import { HistoryStore, dataDir, registerHistory } from './history.js';
 import { registerSend, withoutCredentials } from './send.js';
 import { registerWorkspaces } from './workspace/routes.js';
+import { registerEcho } from './echo.js';
 import { RequestLog, loggerOptions, requestId, safeUrl } from './logging.js';
 
 /** Built UI, relative to `apps/server/dist` (or `src` under tsx). */
@@ -91,6 +92,8 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
   });
 
   app.log.info({ dataDir: userData }, 'data folder');
+
+  await registerEcho(app);
 
   app.get('/api/health', async () => ({ ok: true, name: 'PigeonLab', engine: ENGINE_VERSION }));
 

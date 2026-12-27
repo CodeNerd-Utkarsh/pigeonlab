@@ -2,6 +2,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance, FastifyReply } from 'fastify';
+import { createSampleWorkspace } from './sample.js';
 import { WorkspaceError } from './paths.js';
 import { Workspace, writeAtomic } from './store.js';
 
@@ -93,6 +94,23 @@ export function registerWorkspaces(app: FastifyInstance, options: { dataDir: str
       }
     },
   );
+
+  // The sample workspace (spec §10). Its requests call this server's echo endpoint, on this port.
+  app.post<{ Body: { path?: unknown } }>('/api/workspaces/sample', async (request, reply) => {
+    try {
+      const path =
+        typeof request.body?.path === 'string' && request.body.path
+          ? request.body.path
+          : join(homedir(), 'PigeonLab');
+      const workspace = await createSampleWorkspace(path, request.socket.localPort ?? 5199);
+      open.set(workspace.id, workspace);
+      await recent.touch(workspace).catch(() => app.log.warn('Could not save the recent workspaces list.'));
+      request.log.info({ workspace: workspace.info().name }, 'sample workspace created');
+      return { workspace: workspace.info() };
+    } catch (err) {
+      return sendError(reply, err);
+    }
+  });
 
   app.post<{ Params: { id: string } }>('/api/workspaces/:id/close', async (request) => {
     open.delete(request.params.id);
