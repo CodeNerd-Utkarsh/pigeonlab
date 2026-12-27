@@ -20,8 +20,22 @@ const SECTIONS: { id: SidebarSection; label: string; empty: string; hint: string
 ];
 
 /** Sidebar with ARIA tabs: arrow keys move between tabs, Home and End jump to the ends. */
-export function Sidebar({ panels = {} }: { panels?: Partial<Record<SidebarSection, ReactNode>> }) {
-  const [active, setActive] = useState<SidebarSection>('collections');
+export function Sidebar({
+  panels = {},
+  active: controlled,
+  onActiveChange,
+}: {
+  panels?: Partial<Record<SidebarSection, ReactNode>>;
+  /** Set to control the open section, for example from the command palette. */
+  active?: SidebarSection;
+  onActiveChange?: (section: SidebarSection) => void;
+}) {
+  const [own, setOwn] = useState<SidebarSection>('collections');
+  const active = controlled ?? own;
+  const setActive = (section: SidebarSection) => {
+    setOwn(section);
+    onActiveChange?.(section);
+  };
   const baseId = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 

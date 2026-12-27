@@ -34,6 +34,9 @@ import { resolveRequest, variableScope } from '@pigeonlab/engine/variables';
 import { EnvironmentSwitcher, EnvironmentsPanel } from './components/EnvironmentsPanel.js';
 import { ImportDialog } from './components/ImportDialog.js';
 import { CodeDialog } from './components/CodeDialog.js';
+import { CommandPalette, type Command } from './components/CommandPalette.js';
+import type { SidebarSection } from './components/Sidebar.js';
+import type { TreeNode } from './api/client.js';
 import type { CodeRequest } from '@pigeonlab/engine/codegen';
 import { CurlError, parseCurl, type CurlImport } from '@pigeonlab/engine/curl';
 import { CollectionsPanel } from './components/CollectionsPanel.js';
@@ -365,9 +368,139 @@ export function App() {
   const activeEnvName = workspace.environments.find((e) => e.path === activeEnvironment)?.name;
   const saving = saveFor ? tabs.drafts.find((d) => d.id === saveFor) : undefined;
 
+  // Command palette and shortcuts (FR-UI-3).
+  const [palette, setPalette] = useState(false);
+  const [section, setSection] = useState<SidebarSection>('collections');
+  const focusUrl = () => document.querySelector<HTMLInputElement>('input[aria-label="URL"]')?.focus();
+  const cycleEnvironment = () => {
+    const paths = [undefined, ...workspace.environments.map((e) => e.path)];
+    const next = paths[(paths.indexOf(activeEnvironment) + 1) % paths.length];
+    workspace.setActiveEnvironment(next);
+  };
+  const commands = (): Command[] => {
+    const list: Command[] = [
+      {
+        id: 'send',
+        title: 'Send request',
+        group: 'Request',
+        shortcut: 'Ctrl/⌘ Enter',
+        run: () => active.url.trim() && void send(active),
+      },
+      { id: 'save', title: 'Save request', group: 'Request', shortcut: 'Ctrl/⌘ S', run: () => save(active) },
+      { id: 'new', title: 'New request', group: 'Tabs', shortcut: 'Alt N', run: () => tabs.open() },
+      { id: 'close', title: 'Close tab', group: 'Tabs', shortcut: 'Alt W', run: () => tabs.close(active.id) },
+      { id: 'url', title: 'Go to URL', group: 'Request', shortcut: 'Alt L', run: focusUrl },
+      {
+        id: 'import',
+        title: 'Import a cURL command or a collection…',
+        group: 'Request',
+        run: () => setImporting(true),
+      },
+      {
+        id: 'code',
+        title: 'Show as code (cURL, fetch, Python)…',
+        group: 'Request',
+        run: () => setShowCode(true),
+      },
+      { id: 'theme', title: 'Change theme (light, dark, system)', group: 'View', run: cycleTheme },
+      {
+        id: 'layout',
+        title: layout.orientation === 'beside' ? 'Show the response below' : 'Show the response beside',
+        group: 'View',
+        run: () => setLayout((l) => ({ ...l, orientation: l.orientation === 'beside' ? 'below' : 'beside' })),
+      },
+      ...(['collections', 'history', 'environments'] as const).map((s) => ({
+        id: `panel-${s}`,
+        title: `Go to ${s[0]!.toUpperCase()}${s.slice(1)}`,
+        group: 'Sidebar',
+        run: () => setSection(s),
+      })),
+    ];
+    if (workspace.info) {
+      list.push({
+        id: 'env-cycle',
+        title: 'Next environment',
+        group: 'Environment',
+        shortcut: 'Alt E',
+        run: cycleEnvironment,
+      });
+      list.push({
+        id: 'env-none',
+        title: 'Use no environment',
+        group: 'Environment',
+        run: () => workspace.setActiveEnvironment(undefined),
+      });
+      for (const env of workspace.environments) {
+        list.push({
+          id: `env-${env.path}`,
+          title: `Use environment: ${env.name}`,
+          group: 'Environment',
+          run: () => workspace.setActiveEnvironment(env.path),
+        });
+      }
+      const walk = (nodes: TreeNode[], trail: string[]) => {
+        for (const node of nodes) {
+          if (node.type === 'request') {
+            list.push({
+              id: `open-${node.path}`,
+              title: `${node.method ?? ''} ${node.name}`.trim(),
+              detail: trail.join(' › '),
+              group: 'Saved request',
+              run: () => openRequest(node.path),
+            });
+          } else walk(node.children ?? [], [...trail, node.name]);
+        }
+      };
+      walk(workspace.tree, []);
+    }
+    tabs.drafts.forEach((d, i) => {
+      if (d.id !== active.id) {
+        list.push({
+          id: `tab-${d.id}`,
+          title: `Switch to ${tabTitle(d)}`,
+          group: 'Open tab',
+          ...(i < 9 ? { shortcut: `Alt ${i + 1}` } : {}),
+          run: () => select(d.id),
+        });
+      }
+    });
+    return list;
+  };
+
   // Ctrl/Cmd+Enter sends, Ctrl/Cmd+S saves and Esc cancels, from anywhere in the app (FR-REQ-7).
+  // Alt shortcuts avoid the browser's own Ctrl/⌘ ones (new window, close tab, address bar).
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      const mod = event.ctrlKey || event.metaKey;
+      if (mod && !event.altKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPalette((open) => !open);
+        return;
+      }
+      if (event.altKey && !mod && !event.shiftKey) {
+        const code = event.code;
+        const digit = /^Digit([1-9])$/.exec(code)?.[1];
+        const action =
+          code === 'KeyN'
+            ? () => tabs.open()
+            : code === 'KeyW'
+              ? () => tabs.close(active.id)
+              : code === 'KeyL'
+                ? focusUrl
+                : code === 'KeyE' && workspace.info
+                  ? cycleEnvironment
+                  : digit
+                    ? () => {
+                        const d = tabs.drafts[Number(digit) - 1];
+                        if (d) select(d.id);
+                      }
+                    : undefined;
+        if (action) {
+          event.preventDefault(); // also stops macOS Option characters from being typed
+          action();
+          return;
+        }
+      }
       if (event.key.toLowerCase() === 's' && (event.ctrlKey || event.metaKey) && !event.altKey) {
         event.preventDefault();
         save(active);
@@ -380,7 +513,19 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [active, sending, send, cancel, save]);
+    // The handler reads the latest state each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    active,
+    sending,
+    send,
+    cancel,
+    save,
+    tabs.drafts,
+    workspace.info,
+    workspace.environments,
+    activeEnvironment,
+  ]);
 
   return (
     <AppShell
@@ -496,7 +641,22 @@ export function App() {
           <ResponsePanel state={tabs.response} />
         </>
       }
-      headerExtra={<EnvironmentSwitcher workspace={workspace} />}
+      headerExtra={
+        <>
+          <button
+            type="button"
+            className={styles.paletteButton}
+            onClick={() => setPalette(true)}
+            title="Search and run commands (Ctrl/⌘ K)"
+          >
+            Commands <kbd>⌘K</kbd>
+          </button>
+          <EnvironmentSwitcher workspace={workspace} />
+          {palette ? <CommandPalette commands={commands()} onClose={() => setPalette(false)} /> : null}
+        </>
+      }
+      sidebarSection={section}
+      onSidebarSection={setSection}
       sidebarPanels={{
         collections: (
           <CollectionsPanel
