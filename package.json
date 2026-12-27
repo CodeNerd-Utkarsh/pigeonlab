@@ -21,6 +21,7 @@
     "dev:server": "npm run dev -w @pigeonlab/server",
     "typecheck": "npm run typecheck --workspaces",
     "test": "vitest run",
+    "test:e2e": "npm run build && playwright test -c e2e",
     "pretypecheck": "npm run build -w @pigeonlab/engine",
     "pretest": "npm run build -w @pigeonlab/engine",
     "setup": "node scripts/setup.mjs",
@@ -31,6 +32,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24.0.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
