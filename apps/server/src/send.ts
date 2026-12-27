@@ -6,7 +6,7 @@ import {
   type RequestBody,
   type RequestSpec,
 } from '@pigeonlab/engine';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyBaseLogger } from 'fastify';
 
 // JSON cannot carry bytes, so file and binary data travel as base64 between the UI and the server.
 
@@ -67,8 +67,10 @@ const BODY_LIMIT = 100 * 1024 * 1024;
 
 /** `POST /api/send`: sends a request through the engine. Closing the HTTP request cancels it (FR-REQ-7). */
 /** What the send route reports after each request, for history (#14). */
-export type SentRecord =
-  { request: WireRequest; response: EngineResponse } | { request: WireRequest; error: WireError };
+/** A finished send, with the API call's logger so related log lines share its request id. */
+export type SentRecord = { request: WireRequest; log: FastifyBaseLogger } & (
+  { response: EngineResponse } | { error: WireError }
+);
 
 /** The URL without `user:pass@`, for records of failed requests. */
 export function withoutCredentials(url: string): string {
@@ -106,7 +108,7 @@ export function registerSend(
         signal: controller.signal,
         ...(userAgent ? { userAgent } : {}),
       });
-      onSent?.({ request: wire, response });
+      onSent?.({ request: wire, response, log: request.log });
       const { body: responseBody, ...meta } = response;
       const result: WireResponse = { ...meta, bodyBase64: Buffer.from(responseBody).toString('base64') };
       return { response: result };
@@ -117,7 +119,7 @@ export function registerSend(
           message: err.message,
           ...(err.systemCode ? { systemCode: err.systemCode } : {}),
         };
-        if (err.code !== 'CANCELLED') onSent?.({ request: wire, error });
+        if (err.code !== 'CANCELLED') onSent?.({ request: wire, error, log: request.log });
         return { error };
       }
       throw err;

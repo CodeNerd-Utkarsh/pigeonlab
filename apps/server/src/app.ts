@@ -2,12 +2,12 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import { ENGINE_VERSION } from '@pigeonlab/engine';
-import Fastify, { LogController, type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import { originsFromEnv, registerSecurity } from './security.js';
 import { HistoryStore, dataDir, registerHistory } from './history.js';
 import { registerSend, withoutCredentials } from './send.js';
 import { registerWorkspaces } from './workspace/routes.js';
-import { loggerOptions, registerRequestLog, safeUrl } from './logging.js';
+import { RequestLog, loggerOptions, requestId, safeUrl } from './logging.js';
 
 /** Built UI, relative to `apps/server/dist` (or `src` under tsx). */
 const DEFAULT_WEB_ROOT = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -26,12 +26,16 @@ export interface AppOptions {
 }
 
 export async function buildApp(options: AppOptions = {}): Promise<FastifyInstance> {
-  // Our own request lines replace Fastify's, which would include query strings (FR-SRV-4).
+  // Structured pino logs, redacted at the logger (FR-SRV-4). Every API call gets a request id,
+  // echoed in `X-Request-Id` and carried by each log line it causes.
   const app = Fastify({
     logger: options.logger ?? loggerOptions(),
-    logController: new LogController({ disableRequestLogging: true }),
+    logController: new RequestLog(),
+    genReqId: requestId,
   });
-  registerRequestLog(app);
+  app.addHook('onSend', async (request, reply) => {
+    reply.header('x-request-id', request.id);
+  });
 
   registerSecurity(app, {
     ...(options.token ? { token: options.token } : {}),
@@ -61,22 +65,32 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
               error: { code: record.error.code, message: record.error.message },
               request: record.request,
             };
-      // One line per outgoing request: where it went and how it ended, nothing it carried (FR-SRV-4).
+      // One line per outgoing request, on the API call's logger so both share its request id:
+      // where it went and how it ended, never what it carried (FR-SRV-4).
       if ('response' in record) {
         const r = record.response;
-        app.log.info(
-          `send ${r.method} ${safeUrl(r.url)} → ${r.status} ${r.statusText} (${Math.round(r.timings.total)} ms)`,
+        record.log.info(
+          {
+            target: { method: r.method, url: safeUrl(r.url) },
+            statusCode: r.status,
+            durationMs: Math.round(r.timings.total),
+          },
+          'request sent',
         );
       } else {
-        app.log.warn(
-          `send ${record.request.method.toUpperCase()} ${safeUrl(record.request.url)} failed: ${record.error.code}`,
+        record.log.warn(
+          {
+            target: { method: record.request.method.toUpperCase(), url: safeUrl(record.request.url) },
+            errorCode: record.error.code,
+          },
+          'request failed',
         );
       }
       history.add(entry).catch(() => app.log.warn('Could not write the history file.'));
     },
   });
 
-  app.log.info(`Data folder: ${userData}`);
+  app.log.info({ dataDir: userData }, 'data folder');
 
   app.get('/api/health', async () => ({ ok: true, name: 'PigeonLab', engine: ENGINE_VERSION }));
 
